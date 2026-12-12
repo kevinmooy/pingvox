@@ -27,6 +27,11 @@ public class RulesTest {
         eq(false, Rules.excluded("Grup X", "Grup XYZ"));
         eq(false, Rules.excluded("\n", ""));
         eq(true, Rules.excluded("Grup X", null, "Grup X"));
-        System.out.println("25 checks passed");
+        eq("Incoming call from Mei", Rules.localized("en", "", "Mei", null, true));
+        eq("Telepon masuk dari Mei", Rules.localized("id", "", "Mei", null, true));
+        eq("Panggilan masuk daripada Mei", Rules.localized("ms", "", "Mei", null, true));
+        eq("Mei 发来 WhatsApp 消息。你好", Rules.localized("zh", "", "Mei", "你好", false));
+        eq("Halo Mei", Rules.localized("en", "{message} {name}", "Mei", "Halo", false));
+        System.out.println("30 checks passed");
     }
 }

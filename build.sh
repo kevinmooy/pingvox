@@ -5,9 +5,9 @@ sdk="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 j="$sdk/platforms/android-35/android.jar"
 b="$sdk/build-tools/36.1.0"
 mkdir -p build/{classes,dex,tests} dist
-javac -d build/tests src/id/kmooy/sapatws/Rules.java tests/RulesTest.java
+javac -encoding UTF-8 -d build/tests src/id/kmooy/sapatws/Rules.java tests/RulesTest.java
 java -cp build/tests id.kmooy.sapatws.RulesTest
-javac --release 11 -classpath "$j" -d build/classes src/id/kmooy/sapatws/*.java
+javac -encoding UTF-8 --release 11 -classpath "$j" -d build/classes src/id/kmooy/sapatws/*.java
 jar cf build/classes.jar -C build/classes .
 "$b/d8.bat" --lib "$j" --min-api 33 --output build/dex build/classes.jar
 "$b/aapt2.exe" link -I "$j" --manifest AndroidManifest.xml -o build/unsigned.apk

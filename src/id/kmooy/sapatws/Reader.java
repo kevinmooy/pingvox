@@ -21,7 +21,7 @@ public final class Reader extends NotificationListenerService {
     private boolean alive;
     private SharedPreferences prefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsChanged = (p,k) -> {
-        if ("voice".equals(k) && this.initialized) { tts.stop(); configureVoice(); }
+        if (("voice".equals(k) || "language".equals(k)) && this.initialized) { tts.stop(); configureVoice(); }
         else stopIfUnsafe();
     };
     private boolean initialized;
@@ -52,9 +52,9 @@ public final class Reader extends NotificationListenerService {
     }
     private void configureVoice() {
         try {
-            ready = Voices.select(tts, prefs.getString("voice", "")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
+            ready = Voices.select(tts, prefs.getString("voice", ""), prefs.getString("language", "en")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
         } catch (RuntimeException error) { ready = false; android.util.Log.w("SapaTWS", "TTS setup: " + error.getClass().getSimpleName()); }
-        android.util.Log.i("SapaTWS", "Offline Indonesian voice ready=" + ready);
+        android.util.Log.i("SapaTWS", "Offline voice ready=" + ready);
     }
     @Override public void onDestroy() {
         alive = false;
@@ -98,7 +98,7 @@ public final class Reader extends NotificationListenerService {
         try {
             if (call) {
                 Person person = x.getParcelable(Notification.EXTRA_CALL_PERSON, Person.class);
-                spoken = Rules.format(prefs.getString("callTemplate", ""), person == null ? str(x.getCharSequence(Notification.EXTRA_TITLE)) : str(person.getName()), null, true);
+                spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("callTemplate", ""), person == null ? str(x.getCharSequence(Notification.EXTRA_TITLE)) : str(person.getName()), null, true);
                 marker += ":call";
             } else if (wa && Rules.messageNotification(Notification.CATEGORY_MESSAGE.equals(n.category), x.containsKey(Notification.EXTRA_MESSAGES))) {
                 String group = str(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
@@ -109,12 +109,12 @@ public final class Reader extends NotificationListenerService {
                 List<Notification.MessagingStyle.Message> messages = raw == null ? Collections.emptyList()
                     : Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
                 if (messages.isEmpty()) {
-                    spoken = Rules.format(prefs.getString("messageTemplate", ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
+                    spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("messageTemplate", ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
                     marker += ":plain:" + n.when;
                 } else {
                     Notification.MessagingStyle.Message last = messages.get(messages.size()-1);
                     if (last.getSenderPerson() == null || now - last.getTimestamp() > 30000) return;
-                    spoken = Rules.format(prefs.getString("messageTemplate", ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
+                    spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("messageTemplate", ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
                     marker += ":msg:" + last.getTimestamp();
                 }
             } else return;

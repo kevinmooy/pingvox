@@ -19,15 +19,31 @@ final class Rules {
         String name = clean(sender, 90);
         return name.isEmpty() ? "Telepon masuk" : "Telepon masuk dari " + name;
     }
+    static String localized(String lang, String template, String sender, String body, boolean call) {
+        String name = clean(sender,90);
+        if (clean(template,240).isEmpty() && !"id".equals(lang)) {
+            switch (lang) {
+                case "ms": template = call ? (name.isEmpty() ? "Panggilan masuk" : "Panggilan masuk daripada {name}") : (name.isEmpty() ? "Mesej WhatsApp. {message}" : "Mesej WhatsApp daripada {name}. {message}"); break;
+                case "zh": template = call ? (name.isEmpty() ? "有来电" : "{name} 来电") : (name.isEmpty() ? "WhatsApp 消息。{message}" : "{name} 发来 WhatsApp 消息。{message}"); break;
+                default: template = call ? (name.isEmpty() ? "Incoming call" : "Incoming call from {name}") : (name.isEmpty() ? "WhatsApp message. {message}" : "WhatsApp message from {name}. {message}");
+            }
+        }
+        return format(template, sender, body, call, lang);
+    }
     static String format(String template, String sender, String body, boolean call) {
+        return format(template, sender, body, call, "id");
+    }
+    private static String format(String template, String sender, String body, boolean call, String lang) {
         String pattern = clean(template, 240);
         String name = clean(sender, 90), content = clean(body, 360);
         if (!call && content.isEmpty()) return null;
         if (pattern.isEmpty()) return call ? call(name) : message(name, content);
-        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("\\{(nama|pesan)\\}").matcher(pattern);
+        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("\\{(nama|pesan|name|message)\\}").matcher(pattern);
         StringBuilder result = new StringBuilder();
         while (tokens.find()) {
-            String value = "nama".equals(tokens.group(1)) ? (name.isEmpty() ? "tidak diketahui" : name) : (call ? "" : content);
+            boolean nameToken = "nama".equals(tokens.group(1)) || "name".equals(tokens.group(1));
+            String unknown = "id".equals(lang) ? "tidak diketahui" : "ms".equals(lang) ? "tidak diketahui" : "zh".equals(lang) ? "未知" : "unknown";
+            String value = nameToken ? (name.isEmpty() ? unknown : name) : (call ? "" : content);
             tokens.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(value));
         }
         return tokens.appendTail(result).toString().trim();
