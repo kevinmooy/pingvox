@@ -1,0 +1,10 @@
+/build/
+/dist/
+*.apk
+*.apks
+*.jks
+*.keystore
+*.p12
+*.class
+.env
+/local.properties

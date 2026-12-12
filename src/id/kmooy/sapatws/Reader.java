@@ -1,0 +1,130 @@
+package id.kmooy.sapatws;
+
+import android.app.Notification;
+import android.app.Person;
+import android.content.*;
+import android.media.*;
+import android.os.*;
+import android.service.notification.*;
+import android.speech.tts.*;
+import android.telecom.TelecomManager;
+import java.util.*;
+
+public final class Reader extends NotificationListenerService {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final AudioAttributes MEDIA = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+    private final LinkedHashMap<String,Long> seen = new LinkedHashMap<>();
+    private AudioManager audio;
+    private PowerManager power;
+    private TextToSpeech tts;
+    private boolean ready;
+    private boolean alive;
+    private SharedPreferences prefs;
+    private final SharedPreferences.OnSharedPreferenceChangeListener settingsChanged = (p,k) -> {
+        if ("voice".equals(k) && this.initialized) { tts.stop(); configureVoice(); }
+        else stopIfUnsafe();
+    };
+    private boolean initialized;
+    private final BroadcastReceiver screen = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { if (tts != null) tts.stop(); }
+    };
+    private final AudioDeviceCallback routes = new AudioDeviceCallback() {
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
+            if (tts != null) tts.stop();
+        }
+        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { stopIfUnsafe(); }
+    };
+    @Override public void onCreate() {
+        super.onCreate();
+        alive = true;
+        audio = getSystemService(AudioManager.class);
+        power = getSystemService(PowerManager.class);
+        prefs = getSharedPreferences("prefs",0);
+        prefs.registerOnSharedPreferenceChangeListener(settingsChanged);
+        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_ON),Context.RECEIVER_NOT_EXPORTED);
+        audio.registerAudioDeviceCallback(routes,main);
+        tts = new TextToSpeech(this, code -> main.post(() -> {
+            android.util.Log.i("SapaTWS", "TTS init=" + code);
+            if (!alive || code != TextToSpeech.SUCCESS || tts == null) return;
+            initialized = true;
+            configureVoice();
+        }));
+    }
+    private void configureVoice() {
+        try {
+            ready = Voices.select(tts, prefs.getString("voice", "")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
+        } catch (RuntimeException error) { ready = false; android.util.Log.w("SapaTWS", "TTS setup: " + error.getClass().getSimpleName()); }
+        android.util.Log.i("SapaTWS", "Offline Indonesian voice ready=" + ready);
+    }
+    @Override public void onDestroy() {
+        alive = false;
+        prefs.unregisterOnSharedPreferenceChangeListener(settingsChanged);
+        unregisterReceiver(screen);
+        audio.unregisterAudioDeviceCallback(routes);
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
+    }
+    @Override public void onListenerDisconnected() { if (tts != null) tts.stop(); }
+    static boolean headset(AudioDeviceInfo dev) {
+        return dev.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || dev.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET;
+    }
+    private boolean allowed() {
+        String address = prefs.getString("address", "");
+        if (address.isEmpty() || power.isInteractive()) return false;
+        try {
+            List<AudioDeviceInfo> output = audio.getAudioDevicesForAttributes(MEDIA);
+            List<AudioDeviceInfo> connected = Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
+            boolean matched = !output.isEmpty() && output.stream().allMatch(d -> headset(d) &&
+                (address.equals(d.getAddress()) || connected.stream().anyMatch(c -> headset(c) && c.getId() == d.getId() && address.equals(c.getAddress()))));
+            return Rules.allowed(true, power.isInteractive(), matched);
+        } catch (RuntimeException ignored) { return false; }
+    }
+    private void stopIfUnsafe() { if (tts != null && !allowed()) tts.stop(); }
+    @Override public void onNotificationPosted(StatusBarNotification sbn) {
+        if (sbn == null || !alive) return;
+        String pkg = sbn.getPackageName();
+        boolean wa = "com.whatsapp".equals(pkg) || "com.whatsapp.w4b".equals(pkg);
+        Notification n = sbn.getNotification();
+        if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || n.extras == null) return;
+        Bundle x = n.extras;
+        boolean call = Rules.incoming(Notification.CATEGORY_CALL.equals(n.category),x.getInt(Notification.EXTRA_CALL_TYPE,-1),n.fullScreenIntent != null);
+        if (!wa && (!call || !pkg.equals(getSystemService(TelecomManager.class).getDefaultDialerPackage()))) return;
+        long now = System.currentTimeMillis();
+        boolean routeAllowed = allowed();
+        android.util.Log.i("SapaTWS", "Event: voiceReady=" + ready + " screenOn=" + power.isInteractive() + " routeAllowed=" + routeAllowed + " call=" + call);
+        if (!ready || !routeAllowed || now - sbn.getPostTime() > 15000) return;
+        String spoken;
+        String marker = sbn.getKey();
+        try {
+            if (call) {
+                Person person = x.getParcelable(Notification.EXTRA_CALL_PERSON, Person.class);
+                spoken = Rules.format(prefs.getString("callTemplate", ""), person == null ? str(x.getCharSequence(Notification.EXTRA_TITLE)) : str(person.getName()), null, true);
+                marker += ":call";
+            } else if (wa && Rules.messageNotification(Notification.CATEGORY_MESSAGE.equals(n.category), x.containsKey(Notification.EXTRA_MESSAGES))) {
+                String group = str(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
+                String title = str(x.getCharSequence(Notification.EXTRA_TITLE));
+                String exclusions = prefs.getString("excludedChats", "");
+                if (Rules.excluded(exclusions, group, title)) return;
+                android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
+                List<Notification.MessagingStyle.Message> messages = raw == null ? Collections.emptyList()
+                    : Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
+                if (messages.isEmpty()) {
+                    spoken = Rules.format(prefs.getString("messageTemplate", ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
+                    marker += ":plain:" + n.when;
+                } else {
+                    Notification.MessagingStyle.Message last = messages.get(messages.size()-1);
+                    if (last.getSenderPerson() == null || now - last.getTimestamp() > 30000) return;
+                    spoken = Rules.format(prefs.getString("messageTemplate", ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
+                    marker += ":msg:" + last.getTimestamp();
+                }
+            } else return;
+        } catch (RuntimeException ignored) { return; }
+        if (spoken == null || !allowed()) return;
+        Long previous = seen.get(marker);
+        if (previous != null && now - previous < (call ? 30000 : 120000)) return;
+        seen.put(marker,now);
+        while (seen.size() > 96) seen.remove(seen.keySet().iterator().next());
+        tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString());
+    }
+    private static String str(CharSequence text) { return text == null ? null : text.toString(); }
+}

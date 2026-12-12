@@ -1,0 +1,32 @@
+package id.kmooy.sapatws;
+public class RulesTest {
+    static void eq(Object expect,Object got) { if (!java.util.Objects.equals(expect,got)) throw new AssertionError("Expected "+expect+" got "+got); }
+    public static void main(String[] args) {
+        eq(false, Rules.allowed(true,true,true));
+        eq(false, Rules.allowed(true,false,false));
+        eq(false, Rules.allowed(false,false,true));
+        eq(true, Rules.allowed(true,false,true));
+        eq("Pesan WhatsApp dari Rani. Halo", Rules.message("Rani","Halo"));
+        eq(null, Rules.message("Rani"," "));
+        eq("Telepon masuk dari Rani", Rules.call("Rani"));
+        eq("Telepon masuk", Rules.call(null));
+        eq(true, Rules.incoming(true,1,false));
+        eq(false, Rules.incoming(true,2,true));
+        eq(false, Rules.incoming(true,0,false));
+        eq(false, Rules.incoming(false,1,true));
+        eq(true, Rules.language("in"));
+        eq(true, Rules.language("id"));
+        eq(false, Rules.language("en"));
+        eq(true, Rules.messageNotification(false,true));
+        eq(false, Rules.messageNotification(false,false));
+        eq("WA Rani: Halo", Rules.format("WA {nama}: {pesan}", "Rani", "Halo", false));
+        eq("Panggilan Rani", Rules.format("Panggilan {nama}", "Rani", null, true));
+        eq("Pesan WhatsApp dari Rani. Halo", Rules.format("", "Rani", "Halo", false));
+        eq("{pesan}: Halo", Rules.format("{nama}: {pesan}", "{pesan}", "Halo", false));
+        eq(true, Rules.excluded("Grup X\nGrup Y", "  GRUP x  "));
+        eq(false, Rules.excluded("Grup X", "Grup XYZ"));
+        eq(false, Rules.excluded("\n", ""));
+        eq(true, Rules.excluded("Grup X", null, "Grup X"));
+        System.out.println("25 checks passed");
+    }
+}
