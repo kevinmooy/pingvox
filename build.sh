@@ -16,6 +16,6 @@ jar uf build/unsigned.apk -C build/dex classes.dex
 if [ ! -f build/local-debug.jks ]; then
   keytool -genkeypair -keystore build/local-debug.jks -storepass android -keypass android -alias localdebug -dname 'CN=Sapa TWS Local Debug' -keyalg RSA -keysize 2048 -validity 3650
 fi
-"$b/apksigner.bat" sign --ks build/local-debug.jks --ks-key-alias localdebug --ks-pass pass:android --key-pass pass:android --out dist/SapaTWS.apk build/aligned.apk
-"$b/apksigner.bat" verify --verbose dist/SapaTWS.apk
-"$b/aapt.exe" dump badging dist/SapaTWS.apk | rg '^package:|^sdkVersion:|^targetSdkVersion:|^launchable-activity:'
+"$b/apksigner.bat" sign --ks build/local-debug.jks --ks-key-alias localdebug --ks-pass pass:android --key-pass pass:android --out dist/VoiceNotify.apk build/aligned.apk
+"$b/apksigner.bat" verify --verbose dist/VoiceNotify.apk
+"$b/aapt.exe" dump badging dist/VoiceNotify.apk | rg '^package:|^sdkVersion:|^targetSdkVersion:|^launchable-activity:'

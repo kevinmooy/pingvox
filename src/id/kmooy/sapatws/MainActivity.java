@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
         int p = (int)(24 * getResources().getDisplayMetrics().density);
         page.setPadding(p,p*3,p,p*2);
         ScrollView scroll = new ScrollView(this); scroll.addView(page); setContentView(scroll);
-        label(page,"Sapa TWS",30);
+        label(page,"VoiceNotify",30);
         label(page,"Notifikasi asli hanya dibacakan saat layar mati dan audio mengarah ke TWS pilihan.",16);
         status = label(page,"",16); status.setPadding(0,p,0,p);
         button(page,"Buka akses notifikasi", () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
         callTemplate = field(page,"Telepon masuk dari {nama}",prefs.getString("callTemplate",""),240);
         button(page,"Simpan kalimat", () -> { prefs.edit().putString("messageTemplate", text(messageTemplate)).putString("callTemplate",text(callTemplate)).apply(); toast("Kalimat disimpan."); });
         label(page,"Jangan bacakan chat",23);
-        label(page,"Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara Sapa TWS; notifikasi WhatsApp tetap masuk.",15);
+        label(page,"Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara VoiceNotify; notifikasi WhatsApp tetap masuk.",15);
         EditText excluded = field(page,"Contoh: Grup Kantor",prefs.getString("excludedChats",""),8000);
         excluded.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         excluded.setMinLines(3);
