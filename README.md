@@ -4,6 +4,8 @@ VoiceNotify is an Android 13+ app that reads WhatsApp and WhatsApp Business mess
 
 ## Getting started
 
+Version 0.2.1 uses the application ID `app.voicenotify`. Android installs it as a separate app from earlier releases. Grant notification access again and reselect your earbuds; previous settings are not migrated. Disable notification access for the old app to avoid duplicate announcements.
+
 1. Download `VoiceNotify.apk` from [GitHub Releases](https://github.com/kevinmooy/voice-notify/releases) and install it.
 2. Open VoiceNotify, grant notification access, and select your connected earbuds. Make sure **Media audio** is enabled in Android's Bluetooth settings.
 3. Under **Language**, choose English (default), Bahasa Indonesia, Bahasa Melayu, or Simplified Chinese (简体中文). This changes the interface, default announcement phrases, and the language used to select an offline voice. Message text is read as received, not translated. If no offline voice is available, download one in Android's text-to-speech settings.

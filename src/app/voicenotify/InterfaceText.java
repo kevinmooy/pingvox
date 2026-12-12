@@ -1,4 +1,4 @@
-package id.kmooy.sapatws;
+package app.voicenotify;
 
 final class InterfaceText {
     static final String[] CODES = {"en", "id", "ms", "zh"};

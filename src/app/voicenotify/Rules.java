@@ -1,4 +1,4 @@
-package id.kmooy.sapatws;
+package app.voicenotify;
 
 final class Rules {
     static boolean allowed(boolean selected, boolean screenOn, boolean headsetRoute) {

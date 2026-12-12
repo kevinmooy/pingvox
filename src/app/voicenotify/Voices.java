@@ -1,4 +1,4 @@
-package id.kmooy.sapatws;
+package app.voicenotify;
 
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
