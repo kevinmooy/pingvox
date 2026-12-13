@@ -21,7 +21,7 @@ public final class Reader extends NotificationListenerService {
     private boolean alive;
     private SharedPreferences prefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsChanged = (p,k) -> {
-        if (("voice".equals(k) || "language".equals(k)) && this.initialized) { tts.stop(); configureVoice(); }
+        if (("voice".equals(k) || "voiceLanguage".equals(k)) && this.initialized) { tts.stop(); configureVoice(); }
         else stopIfUnsafe();
     };
     private boolean initialized;
@@ -52,7 +52,7 @@ public final class Reader extends NotificationListenerService {
     }
     private void configureVoice() {
         try {
-            ready = Voices.select(tts, prefs.getString("voice", ""), prefs.getString("language", "en")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
+            ready = Voices.select(tts, prefs.getString("voice", ""), prefs.getString("voiceLanguage", "en")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
         } catch (RuntimeException error) { ready = false; android.util.Log.w("SapaTWS", "TTS setup: " + error.getClass().getSimpleName()); }
         android.util.Log.i("SapaTWS", "Offline voice ready=" + ready);
     }
@@ -66,24 +66,52 @@ public final class Reader extends NotificationListenerService {
     }
     @Override public void onListenerDisconnected() { if (tts != null) tts.stop(); }
     static boolean headset(AudioDeviceInfo dev) {
-        return dev.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || dev.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET;
+        return dev.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || dev.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET || dev.getType() == AudioDeviceInfo.TYPE_BLE_SPEAKER;
     }
     private boolean allowed() {
         String address = prefs.getString("address", "");
-        if (address.isEmpty() || power.isInteractive()) return false;
+        String mode = prefs.getString("outputMode", "bluetooth");
+        if (power.isInteractive() || (!"phone".equals(mode) && address.isEmpty())) return false;
         try {
             List<AudioDeviceInfo> output = audio.getAudioDevicesForAttributes(MEDIA);
             List<AudioDeviceInfo> connected = Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
             boolean matched = !output.isEmpty() && output.stream().allMatch(d -> headset(d) &&
                 (address.equals(d.getAddress()) || connected.stream().anyMatch(c -> headset(c) && c.getId() == d.getId() && address.equals(c.getAddress()))));
-            return Rules.allowed(true, power.isInteractive(), matched);
+            boolean phone = !output.isEmpty() && output.stream().allMatch(d -> d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+            return Rules.allowed(true, power.isInteractive(), Rules.outputAllowed(mode, phone, matched, prefs.getBoolean("speakerConsent", false)));
         } catch (RuntimeException ignored) { return false; }
     }
     private void stopIfUnsafe() { if (tts != null && !allowed()) tts.stop(); }
+    @Override public void onListenerConnected() {
+        try {
+            StatusBarNotification[] active = getActiveNotifications();
+            if (active != null) for (StatusBarNotification entry : active) rememberChat(entry);
+        } catch (RuntimeException ignored) { }
+    }
+    private void rememberChat(StatusBarNotification sbn) {
+        if (sbn == null) return;
+        String pkg = sbn.getPackageName();
+        if (!"com.whatsapp".equals(pkg) && !"com.whatsapp.w4b".equals(pkg)) return;
+        Notification n = sbn.getNotification();
+        if (n == null || n.extras == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0
+            || Notification.CATEGORY_CALL.equals(n.category)
+            || !Rules.messageNotification(Notification.CATEGORY_MESSAGE.equals(n.category), n.extras.containsKey(Notification.EXTRA_MESSAGES))) return;
+        String name = Rules.chatName(str(n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)),str(n.extras.getCharSequence(Notification.EXTRA_TITLE)));
+        if (name == null) return;
+        String names = prefs.getString("recentChats", "");
+        if (Rules.excluded(names,name)) return;
+        String updated = Rules.toggleChat(names,name,true);
+        String[] entries = updated.split("\n");
+        if (entries.length > 100) updated = String.join("\n", Arrays.copyOfRange(entries,entries.length-100,entries.length));
+        prefs.edit().putString("recentChats",updated).apply();
+    }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null || !alive) return;
+        try { rememberChat(sbn); } catch (RuntimeException ignored) { }
         String pkg = sbn.getPackageName();
-        boolean wa = "com.whatsapp".equals(pkg) || "com.whatsapp.w4b".equals(pkg);
+        boolean business = "com.whatsapp.w4b".equals(pkg);
+        boolean wa = "com.whatsapp".equals(pkg) || business;
+        if (wa && !prefs.getBoolean(business ? "businessEnabled" : "whatsAppEnabled", true)) return;
         Notification n = sbn.getNotification();
         if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || n.extras == null) return;
         Bundle x = n.extras;
@@ -98,23 +126,23 @@ public final class Reader extends NotificationListenerService {
         try {
             if (call) {
                 Person person = x.getParcelable(Notification.EXTRA_CALL_PERSON, Person.class);
-                spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("callTemplate", ""), person == null ? str(x.getCharSequence(Notification.EXTRA_TITLE)) : str(person.getName()), null, true);
+                spoken = Rules.localized(prefs.getString("voiceLanguage", "en"), prefs.getString(Rules.templateKey(business,true), ""), person == null ? str(x.getCharSequence(Notification.EXTRA_TITLE)) : str(person.getName()), null, true);
                 marker += ":call";
             } else if (wa && Rules.messageNotification(Notification.CATEGORY_MESSAGE.equals(n.category), x.containsKey(Notification.EXTRA_MESSAGES))) {
                 String group = str(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
                 String title = str(x.getCharSequence(Notification.EXTRA_TITLE));
                 String exclusions = prefs.getString("excludedChats", "");
-                if (Rules.excluded(exclusions, group, title)) return;
+                if (Rules.excluded(exclusions, group, title, Rules.chatName(group,title))) return;
                 android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
                 List<Notification.MessagingStyle.Message> messages = raw == null ? Collections.emptyList()
                     : Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
                 if (messages.isEmpty()) {
-                    spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("messageTemplate", ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
+                    spoken = Rules.localized(prefs.getString("voiceLanguage", "en"), prefs.getString(Rules.templateKey(business,false), ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
                     marker += ":plain:" + n.when;
                 } else {
                     Notification.MessagingStyle.Message last = messages.get(messages.size()-1);
                     if (last.getSenderPerson() == null || now - last.getTimestamp() > 30000) return;
-                    spoken = Rules.localized(prefs.getString("language", "en"), prefs.getString("messageTemplate", ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
+                    spoken = Rules.localized(prefs.getString("voiceLanguage", "en"), prefs.getString(Rules.templateKey(business,false), ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
                     marker += ":msg:" + last.getTimestamp();
                 }
             } else return;

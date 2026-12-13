@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 sdk="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
-j="$sdk/platforms/android-35/android.jar"
+j="$sdk/platforms/android-36/android.jar"
 b="$sdk/build-tools/36.1.0"
 rm -rf -- build/classes build/dex build/tests
 mkdir -p build/{classes,dex,tests} dist
@@ -11,7 +11,8 @@ java -cp build/tests app.voicenotify.RulesTest
 javac -encoding UTF-8 --release 11 -classpath "$j" -d build/classes src/app/voicenotify/*.java
 jar cf build/classes.jar -C build/classes .
 "$b/d8.bat" --lib "$j" --min-api 33 --output build/dex build/classes.jar
-"$b/aapt2.exe" link -I "$j" --manifest AndroidManifest.xml -o build/unsigned.apk
+"$b/aapt2.exe" compile --dir res -o build/resources.zip
+"$b/aapt2.exe" link -I "$j" --manifest AndroidManifest.xml -o build/unsigned.apk build/resources.zip
 jar uf build/unsigned.apk -C build/dex classes.dex
 "$b/zipalign.exe" -f 4 build/unsigned.apk build/aligned.apk
 if [ ! -f build/local-debug.jks ]; then

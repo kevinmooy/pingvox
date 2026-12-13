@@ -12,9 +12,52 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Tidak ada aplikasi untuk membuka tautan.": return text(lang,id,"No app can open this link.","Tiada aplikasi untuk membuka pautan ini.","没有应用可以打开此链接。");
+            case "Tentang": return text(lang,id,"About","Perihal","关于");
+            case "Tentang VoiceNotify": return text(lang,id,"About VoiceNotify","Perihal VoiceNotify","关于 VoiceNotify");
+            case "Notifikasi suara untuk WhatsApp": return text(lang,id,"Voice notifications for WhatsApp","Pemberitahuan suara untuk WhatsApp","WhatsApp 语音通知");
+            case "Notifikasi dibacakan saat layar mati dan output audio sesuai pilihanmu.": return text(lang,id,"Announces notifications when the screen is off and audio matches your selected output.","Pemberitahuan dibaca apabila skrin dimatikan dan audio sepadan dengan output pilihan.","仅在屏幕关闭且音频使用所选输出时播报通知。");
+            case "Pilih output audio": return text(lang,id,"Choose audio output","Pilih output audio","选择音频输出");
+            case "Output audio": return text(lang,id,"Audio output","Output audio","音频输出");
+            case "Nonaktifkan output": return text(lang,id,"Disable audio output","Nyahaktifkan output audio","停用音频输出");
+            case "Speaker HP": return text(lang,id,"Phone speaker","Pembesar suara telefon","手机扬声器");
+            case "Speaker Bluetooth": return text(lang,id,"Bluetooth speaker","Pembesar suara Bluetooth","蓝牙扬声器");
+            case "Earbuds Bluetooth": return text(lang,id,"Bluetooth earbuds","Fon telinga Bluetooth","蓝牙耳机");
+            case "Peringatan privasi speaker": return text(lang,id,"Speaker privacy warning","Amaran privasi pembesar suara","扬声器隐私提醒");
+            case "Pesan dan nama penelepon dapat terdengar oleh orang di sekitar. Gunakan perangkat pribadi jika ingin menjaga privasi.": return text(lang,id,"If you use a speaker, people nearby may hear message content and caller names. Use earbuds to keep announcements private.","Jika menggunakan pembesar suara, orang berdekatan mungkin mendengar kandungan mesej dan nama pemanggil. Gunakan fon telinga untuk privasi.","使用扬声器时，附近的人可能听到消息内容和来电者姓名。如需保护隐私，请使用耳机。");
+            case "Saya paham, lanjutkan": return text(lang,id,"I understand, continue","Saya faham, teruskan","我了解，继续");
+            case "Versi aplikasi": return text(lang,id,"App version","Versi aplikasi","应用版本");
+            case "Dikembangkan oleh": return text(lang,id,"Developed by","Dibangunkan oleh","开发者：");
+            case "Isi chat tidak disimpan": return text(lang,id,"Message content is not stored","Kandungan mesej tidak disimpan","不保存消息内容");
+            case "Penjelasan privasi": return text(lang,
+                "VoiceNotify membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. VoiceNotify tidak meminta izin internet.",
+                "VoiceNotify reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. VoiceNotify does not request internet permission.",
+                "VoiceNotify membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. VoiceNotify tidak meminta kebenaran internet.",
+                "VoiceNotify 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。VoiceNotify 不请求互联网权限。");
+            case "Tidak berafiliasi dengan WhatsApp atau Meta.": return text(lang,id,"Not affiliated with WhatsApp or Meta.","Tidak bergabung dengan WhatsApp atau Meta.","与 WhatsApp 或 Meta 无关联。");
+            case "Perangkat": return text(lang,id,"Device","Peranti","设备");
+            case "Chat": return text(lang,id,"Chats","Sembang","聊天");
+            case "Bantuan izin": return text(lang,id,"Permission help","Bantuan kebenaran","权限帮助");
+            case "Edit kalimat WhatsApp Business": return text(lang,id,"Edit WhatsApp Business phrases","Edit ayat WhatsApp Business","编辑 WhatsApp Business 播报语句");
+            case "Tes WhatsApp Business": return text(lang,id,"Test WhatsApp Business","Uji WhatsApp Business","测试 WhatsApp Business");
+            case "Edit kalimat": return text(lang,id,"Edit announcements","Edit pengumuman","编辑播报语句");
+            case "Edit daftar manual": return text(lang,id,"Edit list manually","Edit senarai secara manual","手动编辑列表");
+            case "Chat dikecualikan": return text(lang,id,"Excluded chats","Sembang dikecualikan","已排除的聊天");
+            case "Tutup": return text(lang,id,"Close","Tutup","关闭");
+            case "Perangkat dan izin": return text(lang,id,"Device and permissions","Peranti dan kebenaran","设备与权限");
+            case "Bahasa aplikasi": return text(lang,id,"App language","Bahasa aplikasi","应用语言");
+            case "Bahasa suara": return text(lang,id,"Voice language","Bahasa suara","语音语言");
+            case "Pilih chat WhatsApp": return text(lang,id,"Select WhatsApp chats","Pilih sembang WhatsApp","选择 WhatsApp 聊天");
+            case "Hapus riwayat nama chat": return text(lang,id,"Clear saved chat names","Padam nama sembang tersimpan","清除已保存的聊天名称");
+            case "Riwayat nama chat dihapus.": return text(lang,id,"Saved chat names cleared.","Nama sembang tersimpan dipadam.","已清除保存的聊天名称。");
+            case "Belum ada chat. Tunggu notifikasi WhatsApp masuk.": return text(lang,id,"No chats yet. Wait for a WhatsApp notification.","Tiada sembang lagi. Tunggu pemberitahuan WhatsApp.","暂无聊天，请等待 WhatsApp 通知。");
+            case "Daftar berisi nama dari notifikasi WhatsApp dan WhatsApp Business, bukan seluruh daftar chat.": return text(lang,id,"The picker shows names received in WhatsApp and WhatsApp Business notifications, not your full chat list.","Senarai memaparkan nama daripada pemberitahuan WhatsApp dan WhatsApp Business, bukan semua sembang.","列表仅显示 WhatsApp 和 WhatsApp Business 通知中的名称，不是完整聊天列表。");
             case "Bahasa": return text(lang,id,"Language","Bahasa","语言");
             case "Notifikasi asli hanya dibacakan saat layar mati dan audio mengarah ke TWS pilihan.": return text(lang,id,"Notifications are read only when the screen is off and audio is routed to your selected earbuds.","Pemberitahuan hanya dibaca apabila skrin dimatikan dan audio disalurkan ke fon telinga pilihan.","仅在屏幕关闭且音频输出到所选耳机时播报通知。");
             case "Buka akses notifikasi": return text(lang,id,"Open notification access","Buka akses pemberitahuan","打开通知访问设置");
+            case "Buka info VoiceNotify": return text(lang,id,"Open VoiceNotify app info","Buka maklumat aplikasi VoiceNotify","打开 VoiceNotify 应用信息");
+            case "Akses dibatasi? Buka Info aplikasi dan periksa menu ⋮. Pilih Izinkan setelan terbatas hanya jika kamu mempercayai APK ini, lalu kembali ke Akses notifikasi.":
+                return text(lang,id,"Access restricted? Open App info and check the ⋮ menu. Choose Allow restricted settings only if you trust this APK, then return to Notification access.","Akses dihadkan? Buka maklumat aplikasi dan semak menu ⋮. Pilih Benarkan tetapan terhad hanya jika anda mempercayai APK ini, kemudian kembali ke Akses pemberitahuan.","访问受限？打开应用信息并查看 ⋮ 菜单。仅在信任此 APK 时选择允许受限设置，然后返回通知访问设置。");
             case "Pilih TWS yang sudah terhubung": return text(lang,id,"Select connected earbuds","Pilih fon telinga yang disambungkan","选择已连接的耳机");
             case "Lupakan TWS": return text(lang,id,"Forget earbuds","Lupakan fon telinga","忘记耳机");
             case "Atur suara dan kalimat": return text(lang,id,"Voice and announcements","Suara dan pengumuman","语音与播报设置");
@@ -32,6 +75,7 @@ final class InterfaceText {
             case "Tes manual memakai output audio yang sedang aktif (termasuk speaker). Tidak mengirim pesan atau menelepon.": return text(lang,id,"Manual tests use the current audio output, including speakers. No messages or calls are sent.","Ujian manual menggunakan output audio semasa, termasuk pembesar suara. Tiada mesej atau panggilan dihantar.","手动测试使用当前音频输出（包括扬声器），不会发送消息或拨打电话。");
             case "Nama pengirim atau penelepon": return text(lang,id,"Sender or caller name","Nama pengirim atau pemanggil","发件人或来电者姓名");
             case "Pilih dari kontak": return text(lang,id,"Choose from contacts","Pilih daripada kenalan","从联系人选择");
+            case "Isi contoh bawaan": return text(lang,id,"Restore sample text","Pulihkan teks contoh","恢复示例文本");
             case "Isi pesan contoh": return text(lang,id,"Sample message","Contoh mesej","示例消息");
             case "Halo, ini pesan percobaan.": return text(lang,id,"Hello, this is a test message.","Helo, ini mesej ujian.","你好，这是一条测试消息。");
             case "Putar tes pesan": return text(lang,id,"Play message test","Mainkan ujian mesej","播放消息测试");

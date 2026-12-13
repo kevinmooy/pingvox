@@ -32,6 +32,24 @@ public class RulesTest {
         eq("Panggilan masuk daripada Mei", Rules.localized("ms", "", "Mei", null, true));
         eq("Mei 发来 WhatsApp 消息。你好", Rules.localized("zh", "", "Mei", "你好", false));
         eq("Halo Mei", Rules.localized("en", "{message} {name}", "Mei", "Halo", false));
-        System.out.println("30 checks passed");
+        eq("Grup X", Rules.chatName(" Grup X ", "Rani"));
+        eq("Rani", Rules.chatName(null, "Rani"));
+        eq(null, Rules.chatName("\n", null));
+        eq("Grup Y\nGrup X", Rules.toggleChat("Grup Y", "Grup X", true));
+        eq("Grup Y", Rules.toggleChat("Grup Y\nGRUP X", "Grup X", false));
+        eq(true, Rules.outputAllowed("phone", true, false, true));
+        eq(false, Rules.outputAllowed("phone", true, false, false));
+        eq(false, Rules.outputAllowed("phone", false, false, true));
+        eq(true, Rules.outputAllowed("bluetooth", false, true, false));
+        eq(false, Rules.outputAllowed("bluetooth", false, false, true));
+        eq(false, Rules.outputAllowed("unknown", true, true, true));
+        eq(true, Rules.outputAllowed("bluetoothSpeaker", false, true, true));
+        eq(false, Rules.outputAllowed("bluetoothSpeaker", false, true, false));
+        eq(false, Rules.outputAllowed("bluetoothSpeaker", true, false, true));
+        eq("messageTemplate", Rules.templateKey(false,false));
+        eq("callTemplate", Rules.templateKey(false,true));
+        eq("businessMessageTemplate", Rules.templateKey(true,false));
+        eq("businessCallTemplate", Rules.templateKey(true,true));
+        System.out.println("48 checks passed");
     }
 }

@@ -1,6 +1,14 @@
 package app.voicenotify;
 
 final class Rules {
+    static boolean outputAllowed(String mode, boolean phone, boolean bluetooth, boolean consent) {
+        switch (mode) {
+            case "phone": return phone && consent;
+            case "bluetoothSpeaker": return bluetooth && consent;
+            case "bluetooth": return bluetooth;
+            default: return false;
+        }
+    }
     static boolean allowed(boolean selected, boolean screenOn, boolean headsetRoute) {
         return selected && !screenOn && headsetRoute;
     }
@@ -18,6 +26,9 @@ final class Rules {
     static String call(String sender) {
         String name = clean(sender, 90);
         return name.isEmpty() ? "Telepon masuk" : "Telepon masuk dari " + name;
+    }
+    static String templateKey(boolean business, boolean call) {
+        return business ? (call ? "businessCallTemplate" : "businessMessageTemplate") : (call ? "callTemplate" : "messageTemplate");
     }
     static String localized(String lang, String template, String sender, String body, boolean call) {
         String name = clean(sender,90);
@@ -47,6 +58,17 @@ final class Rules {
             tokens.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(value));
         }
         return tokens.appendTail(result).toString().trim();
+    }
+    static String chatName(String conversation, String title) {
+        String name = clean(conversation, 240);
+        if (name.isEmpty()) name = clean(title, 240);
+        return name.isEmpty() ? null : name;
+    }
+    static String toggleChat(String list, String name, boolean include) {
+        java.util.List<String> entries = new java.util.ArrayList<>();
+        for (String entry : list.split("\\R")) if (!entry.isBlank() && !excluded(entry,name)) entries.add(entry.trim());
+        if (include && name != null && !name.isBlank()) entries.add(name.trim());
+        return String.join("\n",entries);
     }
     static boolean excluded(String list, String... candidates) {
         if (list == null || list.trim().isEmpty()) return false;
