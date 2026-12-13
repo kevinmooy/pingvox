@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;

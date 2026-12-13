@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 
 import android.app.*;
 import android.content.*;
@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(44),dp(44)); iconSize.setMarginEnd(dp(12));
         brand.addView(icon,iconSize);
         LinearLayout identity=column(); brand.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
-        label(identity,"VoiceNotify",24).setPadding(0,0,0,0);
+        label(identity,"PingVox",24).setPadding(0,0,0,0);
         label(identity,"Notifikasi suara untuk WhatsApp",13).setPadding(0,0,0,0);
         header.addView(brand);
     }
@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
         String version="";
         try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
-        new AlertDialog.Builder(this).setTitle(t("Tentang VoiceNotify"))
+        new AlertDialog.Builder(this).setTitle(t("Tentang PingVox"))
             .setMessage(t("Versi aplikasi") + " " + version + "\n" + t("Dikembangkan oleh") + " Kevin Moy (kevinmooy)\n\n"
                 + t("Isi chat tidak disimpan") + "\n" + t("Penjelasan privasi") + "\n\n" + t("Tidak berafiliasi dengan WhatsApp atau Meta."))
             .setNeutralButton("Instagram",(d,w)->openProfile("https://www.instagram.com/kevinmooy/"))
@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
         });
         LinearLayout details = disclosure(page,"Bantuan izin");
         label(details,"Akses dibatasi? Buka Info aplikasi dan periksa menu ⋮. Pilih Izinkan setelan terbatas hanya jika kamu mempercayai APK ini, lalu kembali ke Akses notifikasi.",15);
-        button(details,"Buka info VoiceNotify", () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        button(details,"Buka info PingVox", () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             android.net.Uri.fromParts("package", getPackageName(), null))));
     }
     private void voicePanel(LinearLayout page) {
@@ -197,7 +197,7 @@ public final class MainActivity extends Activity {
         button(page,"Pilih chat WhatsApp", () -> chooseChats(excluded));
         LinearLayout manual = disclosure(page,"Edit daftar manual");
         chatEditor = manual;
-        label(page,"Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara VoiceNotify; notifikasi WhatsApp tetap masuk.",15);
+        label(page,"Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara PingVox; notifikasi WhatsApp tetap masuk.",15);
         excluded = field(manual,"Contoh: Grup Kantor",prefs.getString("excludedChats",""),8000);
         excluded.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         excluded.setMinLines(3);

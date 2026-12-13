@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${VOICENOTIFY_UPLOAD_KEY:?Set the upload keystore path}"
-: "${VOICENOTIFY_UPLOAD_PASSWORD:?Set the upload keystore password}"
+: "${PINGVOX_UPLOAD_KEY:?Set the upload keystore path}"
+: "${PINGVOX_UPLOAD_PASSWORD:?Set the upload keystore password}"
 sdk="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 b="$sdk/build-tools/36.1.0"
 j="$sdk/platforms/android-36/android.jar"
@@ -20,7 +20,7 @@ mkdir -p build/bundle/base/{manifest,dex}
 cp build/dex/classes.dex build/bundle/base/dex/
 jar cMf build/bundle/base.zip -C build/bundle/base .
 java -jar "$tool" build-bundle --modules=build/bundle/base.zip --output=build/bundle/unsigned.aab --overwrite
-jarsigner -keystore "$VOICENOTIFY_UPLOAD_KEY" -storepass:env VOICENOTIFY_UPLOAD_PASSWORD -signedjar dist/VoiceNotify-Play.aab build/bundle/unsigned.aab voicenotify-upload
-jarsigner -verify dist/VoiceNotify-Play.aab
-java -jar "$tool" validate --bundle=dist/VoiceNotify-Play.aab
-java -jar "$tool" dump manifest --bundle=dist/VoiceNotify-Play.aab --module=base
+jarsigner -keystore "$PINGVOX_UPLOAD_KEY" -storepass:env PINGVOX_UPLOAD_PASSWORD -signedjar dist/PingVox-Play.aab build/bundle/unsigned.aab pingvox-upload
+jarsigner -verify dist/PingVox-Play.aab
+java -jar "$tool" validate --bundle=dist/PingVox-Play.aab
+java -jar "$tool" dump manifest --bundle=dist/PingVox-Play.aab --module=base

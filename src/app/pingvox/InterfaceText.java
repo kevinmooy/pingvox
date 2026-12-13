@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 
 final class InterfaceText {
     static final String[] CODES = {"en", "id", "ms", "zh"};
@@ -14,7 +14,7 @@ final class InterfaceText {
         switch(id) {
             case "Tidak ada aplikasi untuk membuka tautan.": return text(lang,id,"No app can open this link.","Tiada aplikasi untuk membuka pautan ini.","没有应用可以打开此链接。");
             case "Tentang": return text(lang,id,"About","Perihal","关于");
-            case "Tentang VoiceNotify": return text(lang,id,"About VoiceNotify","Perihal VoiceNotify","关于 VoiceNotify");
+            case "Tentang PingVox": return text(lang,id,"About PingVox","Perihal PingVox","关于 PingVox");
             case "Notifikasi suara untuk WhatsApp": return text(lang,id,"Voice notifications for WhatsApp","Pemberitahuan suara untuk WhatsApp","WhatsApp 语音通知");
             case "Notifikasi dibacakan saat layar mati dan output audio sesuai pilihanmu.": return text(lang,id,"Announces notifications when the screen is off and audio matches your selected output.","Pemberitahuan dibaca apabila skrin dimatikan dan audio sepadan dengan output pilihan.","仅在屏幕关闭且音频使用所选输出时播报通知。");
             case "Pilih output audio": return text(lang,id,"Choose audio output","Pilih output audio","选择音频输出");
@@ -30,10 +30,10 @@ final class InterfaceText {
             case "Dikembangkan oleh": return text(lang,id,"Developed by","Dibangunkan oleh","开发者：");
             case "Isi chat tidak disimpan": return text(lang,id,"Message content is not stored","Kandungan mesej tidak disimpan","不保存消息内容");
             case "Penjelasan privasi": return text(lang,
-                "VoiceNotify membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. VoiceNotify tidak meminta izin internet.",
-                "VoiceNotify reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. VoiceNotify does not request internet permission.",
-                "VoiceNotify membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. VoiceNotify tidak meminta kebenaran internet.",
-                "VoiceNotify 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。VoiceNotify 不请求互联网权限。");
+                "PingVox membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. PingVox tidak meminta izin internet.",
+                "PingVox reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. PingVox does not request internet permission.",
+                "PingVox membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. PingVox tidak meminta kebenaran internet.",
+                "PingVox 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。PingVox 不请求互联网权限。");
             case "Tidak berafiliasi dengan WhatsApp atau Meta.": return text(lang,id,"Not affiliated with WhatsApp or Meta.","Tidak bergabung dengan WhatsApp atau Meta.","与 WhatsApp 或 Meta 无关联。");
             case "Perangkat": return text(lang,id,"Device","Peranti","设备");
             case "Chat": return text(lang,id,"Chats","Sembang","聊天");
@@ -55,7 +55,7 @@ final class InterfaceText {
             case "Bahasa": return text(lang,id,"Language","Bahasa","语言");
             case "Notifikasi asli hanya dibacakan saat layar mati dan audio mengarah ke TWS pilihan.": return text(lang,id,"Notifications are read only when the screen is off and audio is routed to your selected earbuds.","Pemberitahuan hanya dibaca apabila skrin dimatikan dan audio disalurkan ke fon telinga pilihan.","仅在屏幕关闭且音频输出到所选耳机时播报通知。");
             case "Buka akses notifikasi": return text(lang,id,"Open notification access","Buka akses pemberitahuan","打开通知访问设置");
-            case "Buka info VoiceNotify": return text(lang,id,"Open VoiceNotify app info","Buka maklumat aplikasi VoiceNotify","打开 VoiceNotify 应用信息");
+            case "Buka info PingVox": return text(lang,id,"Open PingVox app info","Buka maklumat aplikasi PingVox","打开 PingVox 应用信息");
             case "Akses dibatasi? Buka Info aplikasi dan periksa menu ⋮. Pilih Izinkan setelan terbatas hanya jika kamu mempercayai APK ini, lalu kembali ke Akses notifikasi.":
                 return text(lang,id,"Access restricted? Open App info and check the ⋮ menu. Choose Allow restricted settings only if you trust this APK, then return to Notification access.","Akses dihadkan? Buka maklumat aplikasi dan semak menu ⋮. Pilih Benarkan tetapan terhad hanya jika anda mempercayai APK ini, kemudian kembali ke Akses pemberitahuan.","访问受限？打开应用信息并查看 ⋮ 菜单。仅在信任此 APK 时选择允许受限设置，然后返回通知访问设置。");
             case "Pilih TWS yang sudah terhubung": return text(lang,id,"Select connected earbuds","Pilih fon telinga yang disambungkan","选择已连接的耳机");
@@ -67,7 +67,7 @@ final class InterfaceText {
             case "Simpan kalimat": return text(lang,id,"Save announcement text","Simpan teks pengumuman","保存播报语句");
             case "Kalimat disimpan.": return text(lang,id,"Announcement text saved.","Teks pengumuman disimpan.","已保存播报语句。");
             case "Jangan bacakan chat": return text(lang,id,"Excluded chats","Sembang yang dikecualikan","不播报的聊天");
-            case "Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara VoiceNotify; notifikasi WhatsApp tetap masuk.": return text(lang,id,"Enter one chat or group name per line, as shown in its notification. WhatsApp notifications are not blocked.","Masukkan satu nama sembang atau kumpulan setiap baris, seperti dalam pemberitahuan. Pemberitahuan WhatsApp tidak disekat.","每行填写一个通知中显示的聊天名或群名。WhatsApp 通知仍会照常送达。");
+            case "Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara PingVox; notifikasi WhatsApp tetap masuk.": return text(lang,id,"Enter one chat or group name per line, as shown in its notification. WhatsApp notifications are not blocked.","Masukkan satu nama sembang atau kumpulan setiap baris, seperti dalam pemberitahuan. Pemberitahuan WhatsApp tidak disekat.","每行填写一个通知中显示的聊天名或群名。WhatsApp 通知仍会照常送达。");
             case "Contoh: Grup Kantor": return text(lang,id,"Example: Work group","Contoh: Kumpulan Kerja","例如：工作群");
             case "Simpan daftar pengecualian": return text(lang,id,"Save exclusions","Simpan pengecualian","保存排除列表");
             case "Daftar pengecualian disimpan.": return text(lang,id,"Exclusions saved.","Pengecualian disimpan.","已保存排除列表。");

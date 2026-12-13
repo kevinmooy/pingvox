@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 
 import android.app.Notification;
 import android.app.Person;
@@ -44,7 +44,7 @@ public final class Reader extends NotificationListenerService {
         registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_ON),Context.RECEIVER_NOT_EXPORTED);
         audio.registerAudioDeviceCallback(routes,main);
         tts = new TextToSpeech(this, code -> main.post(() -> {
-            android.util.Log.i("SapaTWS", "TTS init=" + code);
+            android.util.Log.i("PingVox", "TTS init=" + code);
             if (!alive || code != TextToSpeech.SUCCESS || tts == null) return;
             initialized = true;
             configureVoice();
@@ -53,8 +53,8 @@ public final class Reader extends NotificationListenerService {
     private void configureVoice() {
         try {
             ready = Voices.select(tts, prefs.getString("voice", ""), prefs.getString("voiceLanguage", "en")) && tts.setAudioAttributes(MEDIA) == TextToSpeech.SUCCESS;
-        } catch (RuntimeException error) { ready = false; android.util.Log.w("SapaTWS", "TTS setup: " + error.getClass().getSimpleName()); }
-        android.util.Log.i("SapaTWS", "Offline voice ready=" + ready);
+        } catch (RuntimeException error) { ready = false; android.util.Log.w("PingVox", "TTS setup: " + error.getClass().getSimpleName()); }
+        android.util.Log.i("PingVox", "Offline voice ready=" + ready);
     }
     @Override public void onDestroy() {
         alive = false;
@@ -119,7 +119,7 @@ public final class Reader extends NotificationListenerService {
         if (!wa && (!call || !pkg.equals(getSystemService(TelecomManager.class).getDefaultDialerPackage()))) return;
         long now = System.currentTimeMillis();
         boolean routeAllowed = allowed();
-        android.util.Log.i("SapaTWS", "Event: voiceReady=" + ready + " screenOn=" + power.isInteractive() + " routeAllowed=" + routeAllowed + " call=" + call);
+        android.util.Log.i("PingVox", "Event: voiceReady=" + ready + " screenOn=" + power.isInteractive() + " routeAllowed=" + routeAllowed + " call=" + call);
         if (!ready || !routeAllowed || now - sbn.getPostTime() > 15000) return;
         String spoken;
         String marker = sbn.getKey();

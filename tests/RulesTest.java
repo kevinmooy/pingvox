@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 public class RulesTest {
     static void eq(Object expect,Object got) { if (!java.util.Objects.equals(expect,got)) throw new AssertionError("Expected "+expect+" got "+got); }
     public static void main(String[] args) {

@@ -1,4 +1,4 @@
-package app.voicenotify;
+package app.pingvox;
 
 final class Rules {
     static boolean outputAllowed(String mode, boolean phone, boolean bluetooth, boolean consent) {
