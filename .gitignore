@@ -1,5 +1,6 @@
 /build/
 /dist/
+/openspec/
 *.apk
 *.apks
 *.jks
