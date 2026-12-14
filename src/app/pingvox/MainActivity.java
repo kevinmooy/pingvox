@@ -11,18 +11,25 @@ import android.speech.tts.*;
 import android.text.InputFilter;
 import android.widget.*;
 import java.util.*;
-import static app.pingvox.UiTheme.*;
+import static app.pingvox.UiTheme.setupTitle;
 import static app.pingvox.UiIcon.Shape.*;
 
 public final class MainActivity extends Activity {
     private TextView status, voiceStatus, chatCount;
     private Button accessRow, outputRow;
+    private final List<Button> updateButtons=new ArrayList<>();
+    private GitHubUpdate latestRelease;
+    private boolean checkingUpdate, manualUpdate;
+    private long lastUpdateCheck=-1;
     private final ScrollView[] contents=new ScrollView[3];
     private final LinearLayout[] sections=new LinearLayout[3];
     private final Button[] tabButtons=new Button[3];
     private int[] pendingScroll={-1,-1,-1};
     private int activePanel;
+    private UiTheme theme;
+    private boolean darkMode;
     private Button fab;
+    private LinearLayout brandRow;
     private Dialog sheet;
     private boolean callDemo;
     private TextView spokenDemo, demoSource;
@@ -37,13 +44,16 @@ public final class MainActivity extends Activity {
     private boolean initialized, destroyed;
     private static final int CONTACT = 10;
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
         prefs = getSharedPreferences("prefs",0);
+        darkMode=UiTheme.dark(prefs.getString("appearance","light"));
+        theme=darkMode ? UiTheme.DARK : UiTheme.LIGHT;
+        setTheme(darkMode ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        super.onCreate(state);
         android.view.Window window = getWindow();
         window.setDecorFitsSystemWindows(false);
-        window.getDecorView().getWindowInsetsController().setSystemBarsAppearance(0,
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-        FrameLayout frame = new FrameLayout(this); frame.setBackgroundColor(BACKGROUND);
+        int lightBars=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        window.getDecorView().getWindowInsetsController().setSystemBarsAppearance(darkMode ? 0 : lightBars,lightBars);
+        FrameLayout frame = new FrameLayout(this); frame.setBackgroundColor(theme.BACKGROUND);
         LinearLayout root = column(); frame.addView(root,new FrameLayout.LayoutParams(-1,-1));
         int gutter = getResources().getConfiguration().screenWidthDp >= 600 ? 32 : 16;
         root.setPadding(dp(gutter),0,dp(gutter),0);
@@ -52,10 +62,12 @@ public final class MainActivity extends Activity {
         HorizontalScrollView tabs = new HorizontalScrollView(this);
         tabs.setHorizontalScrollBarEnabled(false); tabs.setFillViewport(true);
         LinearLayout strip = new LinearLayout(this); strip.setBaselineAligned(false);
-        strip.setPadding(dp(4),dp(4),dp(4),dp(4)); strip.setBackground(surface(CARD,24,BORDER));
+        strip.setPadding(dp(4),dp(4),dp(4),dp(4)); strip.setBackground(surface(theme.CARD,24,theme.BORDER));
         tabs.addView(strip,new FrameLayout.LayoutParams(-2,-2));
-        root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
         FrameLayout content = new FrameLayout(this); root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout.LayoutParams tabBar=new LinearLayout.LayoutParams(-1,-2);
+        tabBar.topMargin=dp(6); tabBar.bottomMargin=dp(8);
+        root.addView(tabs,tabBar);
         String[] names = {"Perangkat", "Suara", "Chat"};
         for (int i=0;i<names.length;i++) {
             final int index=i;
@@ -65,17 +77,18 @@ public final class MainActivity extends Activity {
             strip.addView(tab,tabLp); tabButtons[i]=tab;
             ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
             contents[i]=scroll; content.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-            LinearLayout section=column(); section.setPadding(0,dp(8),0,dp(104));
+            LinearLayout section=column(); section.setPadding(0,dp(8),0,dp(20));
             scroll.addView(section); sections[i]=section;
         }
         devicePanel(sections[0]);
+        appearancePanel(sections[0]);
         voicePanel(sections[1]);
         chatPanel(sections[2]);
         for (LinearLayout panel : sections) buildFooter(panel);
         fab=action(t("Tes suara"), () -> showTest(null));
-        primary(fab, PLAY); fab.setElevation(dp(6));
-        FrameLayout.LayoutParams floater = new FrameLayout.LayoutParams(-2,-2,android.view.Gravity.BOTTOM | android.view.Gravity.END);
-        floater.setMargins(dp(gutter),0,dp(gutter),dp(16)); frame.addView(fab,floater);
+        primary(fab, PLAY);
+        LinearLayout.LayoutParams testAction=new LinearLayout.LayoutParams(-2,-2); testAction.setMarginStart(dp(8));
+        brandRow.addView(fab,testAction);
         frame.setOnApplyWindowInsetsListener((v,insets)-> {
             int mask=android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout();
             android.graphics.Insets bars=insets.getInsets(mask), keyboard=insets.getInsets(android.view.WindowInsets.Type.ime());
@@ -106,7 +119,7 @@ public final class MainActivity extends Activity {
     }
     private void buildHeader(LinearLayout header) {
         header.setPadding(0,dp(12),0,dp(12));
-        LinearLayout brand=new LinearLayout(this); brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout brand=new LinearLayout(this); brandRow=brand; brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
         ImageView icon=new ImageView(this);
         icon.setImageResource(getApplicationInfo().icon);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -115,8 +128,10 @@ public final class MainActivity extends Activity {
         brand.addView(icon,iconSize);
         LinearLayout identity=column(); brand.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
         label(identity,"PingVox",26).setPadding(0,0,0,0);
-        label(identity,"Notifikasi suara untuk WhatsApp",13).setPadding(0,0,0,0);
+        android.view.View divider=new android.view.View(this); divider.setBackgroundColor(theme.BORDER);
         header.addView(brand);
+        LinearLayout.LayoutParams separator=new LinearLayout.LayoutParams(-1,dp(1)); separator.topMargin=dp(12);
+        header.addView(divider,separator);
     }
     private void buildFooter(LinearLayout panel) {
         LinearLayout footer=column(); footer.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -124,17 +139,87 @@ public final class MainActivity extends Activity {
         TextView privacy=label(footer,"Isi chat tidak disimpan",14);
         privacy.setGravity(android.view.Gravity.CENTER);
         Button about=action(t("Tentang"),this::showAbout);
-        about.setBackground(ripple(BACKGROUND,16,BACKGROUND));
-        footer.addView(about,new LinearLayout.LayoutParams(-2,-2)); panel.addView(footer);
+        about.setBackground(ripple(theme.BACKGROUND,16,theme.BACKGROUND));
+        LinearLayout links=new LinearLayout(this);
+        links.setGravity(android.view.Gravity.CENTER);
+        links.addView(about,new LinearLayout.LayoutParams(-2,-2));
+        Button update=action(t("Update")+" · v"+appVersion(),this::showUpdate);
+        update.setBackground(ripple(theme.BACKGROUND,16,theme.BACKGROUND));
+        links.addView(update,new LinearLayout.LayoutParams(-2,-2));
+        updateButtons.add(update);
+        footer.addView(links,new LinearLayout.LayoutParams(-2,-2));
+        panel.addView(footer);
     }
     private void openProfile(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))); }
         catch (ActivityNotFoundException e) { toast("Tidak ada aplikasi untuk membuka tautan."); }
     }
+    private String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { return ""; }
+    }
+    private void showUpdate() {
+        if(latestRelease==null) { checkUpdate(true); return; }
+        showUpdateDetails(null);
+    }
+    private void showUpdateDetails(String error) {
+        GitHubUpdate release=latestRelease;
+        boolean newer=release!=null && AppUpdate.newer(appVersion(),release.tag);
+        String text=t("Versi aplikasi")+": "+appVersion();
+        if(release!=null) {
+            text+="\n"+t("Versi terbaru")+": "+release.tag;
+            if(!newer && ("v"+appVersion()).equals(release.tag)) text+="\n"+t("PingVox sudah versi terbaru.");
+            text+="\n\n"+t("Catatan rilis GitHub")+" ("+release.tag+")\n"+
+                (release.notes.isEmpty() ? t("Tidak ada catatan rilis.") : release.notes);
+        }
+        if(error!=null) text+="\n\n"+t(error);
+        AlertDialog.Builder details=new AlertDialog.Builder(this)
+            .setTitle(t(newer ? "Update tersedia" : "Update"))
+            .setMessage(text).setNegativeButton(t("Tutup"),null)
+            .setNeutralButton(t("Cek lagi"),(d,w)->checkUpdate(true));
+        if(newer) details.setPositiveButton(t("Unduh dari GitHub"),(d,w)->openProfile(release.url));
+        details.show();
+    }
+    private void checkUpdate(boolean manual) {
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(manual) { manualUpdate=true; toast("Mengecek update…"); }
+        if(checkingUpdate || (!manual && lastUpdateCheck>=0 && now-lastUpdateCheck<900_000L)) return;
+        checkingUpdate=true; lastUpdateCheck=now;
+        new Thread(()->{
+            GitHubUpdate found=null;
+            boolean ok=false;
+            try { found=GitHubUpdate.fetch(); ok=true; }
+            catch(java.io.IOException | org.json.JSONException ignored) { }
+            GitHubUpdate result=found;
+            boolean success=ok;
+            runOnUiThread(()->{
+                if(destroyed || isFinishing()) return;
+                checkingUpdate=false;
+                boolean requested=manualUpdate; manualUpdate=false;
+                if(success) { latestRelease=result; updateBadge(); }
+                if(requested && getLifecycleWindowActive()) {
+                    showUpdateDetails(success ? null : "Gagal mengecek update. Coba lagi nanti.");
+                }
+            });
+        },"PingVox-update").start();
+    }
+    private boolean getLifecycleWindowActive() { return hasWindowFocus() && sheet==null; }
+    private void updateBadge() {
+        boolean newer=latestRelease!=null && AppUpdate.newer(appVersion(),latestRelease.tag);
+        for(Button b:updateButtons) {
+            android.graphics.drawable.GradientDrawable dot=null;
+            if(newer) {
+                dot=new android.graphics.drawable.GradientDrawable();
+                dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                dot.setColor(darkMode ? 0xffff7b88 : 0xffc32341); dot.setBounds(0,0,dp(8),dp(8));
+            }
+            b.setCompoundDrawablesRelative(null,null,dot,null);
+            b.setCompoundDrawablePadding(dp(6));
+            b.setContentDescription(t(newer ? "Update tersedia" : "Update")+" · v"+appVersion());
+        }
+    }
     private void showAbout() {
-        String version="";
-        try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
-        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+        String version=appVersion();
         new AlertDialog.Builder(this).setTitle(t("Tentang PingVox"))
             .setMessage(t("Versi aplikasi") + " " + version + "\n" + t("Dikembangkan oleh") + " Kevin Moy (kevinmooy)\n\n"
                 + t("Isi chat tidak disimpan") + "\n" + t("Penjelasan privasi") + "\n\n" + t("Tidak berafiliasi dengan WhatsApp atau Meta."))
@@ -142,20 +227,26 @@ public final class MainActivity extends Activity {
             .setNegativeButton("GitHub",(d,w)->openProfile("https://github.com/kevinmooy"))
             .setPositiveButton(t("Tutup"),null).show();
     }
+    private void appearancePanel(LinearLayout section) {
+        LinearLayout appearance=card(section,"Tampilan");
+        Switch mode=toggle(appearance,"Mode gelap",darkMode);
+        mode.setOnCheckedChangeListener((control,checked)->{
+            prefs.edit().putString("appearance",checked ? "dark" : "light").apply();
+            recreate();
+        });
+    }
     private void devicePanel(LinearLayout section) {
         LinearLayout hero=card(section,null);
-        android.graphics.drawable.GradientDrawable glow=new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{HERO_START,HERO_END});
-        glow.setCornerRadius(dp(28)); hero.setBackground(glow);
+        hero.setBackground(outlinedPanel(theme.ACCENT,28));
         TextView badge=label(hero,"Status pengaturan",13);
-        badge.setTextColor(ACCENT); badge.setLetterSpacing(0.03f);
+        badge.setTextColor(theme.TEXT); badge.setLetterSpacing(0.03f);
         status=label(hero,"",28);
         status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         label(hero,"Notifikasi dibacakan saat layar mati dan output audio sesuai pilihanmu.",15);
         LinearLayout page=card(section,"Perangkat dan izin");
         accessRow=setting(page,"Akses notifikasi",null,BELL,this::openNotificationSettings);
         outputRow=setting(page,"Output audio",null,HEADPHONES,this::chooseOutput);
-        row(page,"Nonaktifkan output", () -> {
+        setting(page,"Nonaktifkan output",null,HEADPHONES, () -> {
             prefs.edit().remove("address").remove("name").remove("outputMode").remove("speakerConsent").apply(); refresh();
         });
         LinearLayout details = disclosure(page,"Bantuan izin");
@@ -242,10 +333,10 @@ public final class MainActivity extends Activity {
             boolean active=i==index;
             contents[i].setVisibility(active ? android.view.View.VISIBLE : android.view.View.GONE);
             tabButtons[i].setSelected(active);
-            int color=active ? ACCENT : MUTED;
+            int color=active ? theme.TEXT : theme.MUTED;
             tabButtons[i].setTextColor(color);
             tabButtons[i].setTypeface(android.graphics.Typeface.create(active ? "sans-serif-medium" : "sans-serif",0));
-            tabButtons[i].setBackground(ripple(active ? SELECTED : CARD,20,active ? FIELD_BORDER : CARD));
+            tabButtons[i].setBackground(ripple(active ? theme.ACCENT : theme.CARD,20,active ? theme.FIELD_BORDER : theme.CARD));
             tabButtons[i].setCompoundDrawablesRelative(null,icon(new UiIcon.Shape[]{HEADPHONES,WAVE,CHAT}[i],color),null,null);
             tabButtons[i].setCompoundDrawablePadding(dp(3));
         }
@@ -259,7 +350,7 @@ public final class MainActivity extends Activity {
         if(sheet!=null) return;
         Dialog dialog=new Dialog(this); sheet=dialog; fab.setVisibility(android.view.View.GONE);
         callDemo=state!=null && state.getBoolean("callDemo");
-        LinearLayout shell=column(); shell.setBackground(surface(CARD,28,BORDER));
+        LinearLayout shell=column(); shell.setBackground(surface(theme.CARD,28,theme.BORDER));
         shell.setPadding(dp(16),dp(8),dp(16),dp(8));
         shell.setFocusableInTouchMode(true);
         LinearLayout heading=new LinearLayout(this); heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -267,13 +358,13 @@ public final class MainActivity extends Activity {
         label(identity,"Studio suara",23);
         label(identity,"Pratinjau manual · dapat terdengar di speaker",13);
         Button close=action("×",dialog::dismiss); close.setContentDescription(t("Tutup"));
-        close.setMinWidth(dp(48)); close.setTextSize(24); close.setBackground(ripple(CARD,14,CARD));
+        close.setMinWidth(dp(48)); close.setTextSize(24); close.setBackground(ripple(theme.CARD,14,theme.CARD));
         heading.addView(close,new LinearLayout.LayoutParams(-2,-2)); shell.addView(heading);
         ScrollView sc=new ScrollView(this); sc.setFillViewport(true);
         shell.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout page=column(); sc.addView(page);
         LinearLayout modes=new LinearLayout(this); modes.setBaselineAligned(false);
-        modes.setPadding(dp(4),dp(4),dp(4),dp(4)); modes.setBackground(surface(BACKGROUND,20,BORDER));
+        modes.setPadding(dp(4),dp(4),dp(4),dp(4)); modes.setBackground(surface(theme.BACKGROUND,20,theme.BORDER));
         page.addView(modes);
         Button messageMode=action(t("Pesan"),()->selectDemo(false));
         Button callMode=action(t("Panggilan"),()->selectDemo(true));
@@ -283,13 +374,11 @@ public final class MainActivity extends Activity {
         }
         demoModes=new Button[]{messageMode,callMode};
         LinearLayout previewCard=card(page,null);
-        android.graphics.drawable.GradientDrawable glow=new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{HERO_START,HERO_END});
-        glow.setCornerRadius(dp(24)); previewCard.setBackground(glow);
+        previewCard.setBackground(outlinedPanel(theme.HERO_END,24));
         TextView caption=label(previewCard,"Yang akan dibacakan",13);
-        caption.setTextColor(ACCENT); caption.setCompoundDrawablesRelative(icon(WAVE,ACCENT),null,null,null);
+        caption.setTextColor(theme.TEXT); caption.setCompoundDrawablesRelative(icon(WAVE,theme.TEXT),null,null,null);
         caption.setCompoundDrawablePadding(dp(8));
-        spokenDemo=label(previewCard,"",18); spokenDemo.setTextColor(TEXT);
+        spokenDemo=label(previewCard,"",18); spokenDemo.setTextColor(theme.TEXT);
         spokenDemo.setMaxLines(5); spokenDemo.setEllipsize(android.text.TextUtils.TruncateAt.END);
         demoSource=label(previewCard,"",13);
         LinearLayout editor=disclosure(page,"Ubah contoh");
@@ -316,7 +405,7 @@ public final class MainActivity extends Activity {
         controls.setPadding(0,dp(8),0,dp(4)); shell.addView(controls);
         Button play=action(t("Putar preview"),()->play(callDemo)); primary(play,PLAY);
         controls.addView(play,new LinearLayout.LayoutParams(0,-2,1));
-        Button stop=action(t("Stop"),this::stopDemo); stop.setBackground(ripple(CARD,16,BORDER));
+        Button stop=action(t("Stop"),this::stopDemo); stop.setBackground(ripple(theme.CARD,16,theme.BORDER));
         LinearLayout.LayoutParams stopSize=new LinearLayout.LayoutParams(-2,-2); stopSize.setMarginStart(dp(8));
         controls.addView(stop,stopSize);
         selectDemo(callDemo);
@@ -339,8 +428,8 @@ public final class MainActivity extends Activity {
         for(int i=0;i<demoModes.length;i++) {
             boolean selected=(i==1)==call;
             demoModes[i].setSelected(selected);
-            demoModes[i].setTextColor(selected ? ACCENT : MUTED);
-            demoModes[i].setBackground(ripple(selected ? SELECTED : BACKGROUND,16,selected ? FIELD_BORDER : BACKGROUND));
+            demoModes[i].setTextColor(selected ? theme.TEXT : theme.MUTED);
+            demoModes[i].setBackground(ripple(selected ? theme.ACCENT : theme.BACKGROUND,16,selected ? theme.FIELD_BORDER : theme.BACKGROUND));
         }
         demoMessageFields.setVisibility(call ? android.view.View.GONE : android.view.View.VISIBLE);
         updateDemo();
@@ -376,7 +465,7 @@ public final class MainActivity extends Activity {
     private LinearLayout disclosure(LinearLayout parent,String title) {
         LinearLayout box=column(); box.setVisibility(android.view.View.GONE);
         Button toggle=row(parent,title,()->box.setVisibility(box.getVisibility()==android.view.View.VISIBLE ? android.view.View.GONE : android.view.View.VISIBLE));
-        toggle.setCompoundDrawablesRelative(null,null,icon(DOWN,MUTED),null);
+        toggle.setCompoundDrawablesRelative(null,null,icon(DOWN,theme.MUTED),null);
         box.addOnLayoutChangeListener((v,a,b,c,d,e,f,g,h)->toggle.setSelected(box.getVisibility()==android.view.View.VISIBLE));
         toggle.setOnClickListener(v->{boolean open=box.getVisibility()!=android.view.View.VISIBLE;box.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);toggle.setSelected(open);});
         parent.addView(box); return box;
@@ -386,9 +475,16 @@ public final class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(fill); bg.setCornerRadius(dp(radius)); bg.setStroke(dp(1),stroke); return bg;
     }
+    private android.graphics.drawable.Drawable outlinedPanel(int fill,int radius) {
+        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{surface(theme.SHADOW,radius,theme.SHADOW),surface(fill,radius,theme.BORDER)});
+        layers.setLayerInset(0,0,dp(4),0,0);
+        layers.setLayerInset(1,0,0,0,dp(4));
+        return layers;
+    }
     private LinearLayout card(LinearLayout root,String title) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(16); c.setPadding(p,p,p,p); c.setBackground(surface(CARD,24,BORDER));
+        int p = dp(16); c.setPadding(p,p,p,p); c.setBackground(outlinedPanel(theme.CARD,24));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2); lp.topMargin = dp(12);
         root.addView(c,lp);
         if(title!=null) label(c,title,21); return c;
@@ -418,7 +514,7 @@ public final class MainActivity extends Activity {
     private String t(String key) { return InterfaceText.label(lang(), key); }
     private TextView label(LinearLayout page,String text,int size) {
         TextView t = new TextView(this);
-        t.setText(t(text)); t.setTextSize(size); t.setTextColor(size >= 20 ? TEXT : MUTED);
+        t.setText(t(text)); t.setTextSize(size); t.setTextColor(size >= 20 ? theme.TEXT : theme.MUTED);
         t.setLineSpacing(dp(3),1f);
         t.setPadding(0,dp(4),0,dp(4));
         if(size >= 20) { t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD); t.setAccessibilityHeading(true); }
@@ -429,11 +525,11 @@ public final class MainActivity extends Activity {
         TextView fieldLabel = label(page,hint,14);
         e.setId(android.view.View.generateViewId());
         fieldLabel.setLabelFor(e.getId());
-        e.setTextColor(TEXT); e.setHintTextColor(MUTED);
+        e.setTextColor(theme.TEXT); e.setHintTextColor(theme.MUTED);
         e.setMinHeight(dp(52)); e.setPadding(dp(12),dp(10),dp(12),dp(10));
         android.graphics.drawable.StateListDrawable fieldBg=new android.graphics.drawable.StateListDrawable();
-        fieldBg.addState(new int[]{android.R.attr.state_focused},surface(FIELD,14,ACCENT));
-        fieldBg.addState(new int[]{},surface(FIELD,14,FIELD_BORDER));
+        fieldBg.addState(new int[]{android.R.attr.state_focused},surface(theme.FIELD,14,theme.TEXT));
+        fieldBg.addState(new int[]{},surface(theme.FIELD,14,theme.FIELD_BORDER));
         e.setBackground(fieldBg);
         e.setText(value);
         e.setSaveEnabled(false);
@@ -443,12 +539,12 @@ public final class MainActivity extends Activity {
     private void toast(String text) { Toast.makeText(this,t(text),Toast.LENGTH_LONG).show(); }
     private Switch toggle(LinearLayout page,String label,boolean checked) {
         Switch control=new Switch(this);
-        control.setText(t(label)); control.setTextColor(TEXT); control.setTextSize(16);
+        control.setText(t(label)); control.setTextColor(theme.TEXT); control.setTextSize(16);
         control.setMinHeight(dp(48)); control.setPadding(dp(12),dp(4),dp(12),dp(4)); control.setChecked(checked);
         control.setSwitchMinWidth(dp(44)); control.setSwitchPadding(dp(8));
-        control.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{ACCENT,MUTED}));
-        control.setTrackTintList(android.content.res.ColorStateList.valueOf(FIELD_BORDER));
-        control.setBackground(ripple(CARD,12,CARD));
+        control.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{theme.ACTION,theme.CARD}));
+        control.setTrackTintList(android.content.res.ColorStateList.valueOf(theme.FIELD_BORDER));
+        control.setBackground(ripple(theme.CARD,12,theme.CARD));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(8);
         page.addView(control,lp); return control;
     }
@@ -464,15 +560,15 @@ public final class MainActivity extends Activity {
     }
     private UiIcon icon(UiIcon.Shape shape,int color) { return new UiIcon(shape,color,dp(20)); }
     private void primary(Button b,UiIcon.Shape shape) {
-        b.setBackground(ripple(ACCENT,20,ACCENT)); b.setTextColor(INK);
-        b.setCompoundDrawablesRelative(icon(shape,INK),null,null,null); b.setCompoundDrawablePadding(dp(8));
+        b.setBackground(ripple(theme.ACTION,24,theme.ACTION)); b.setTextColor(theme.ON_ACTION);
+        b.setCompoundDrawablesRelative(icon(shape,theme.ON_ACTION),null,null,null); b.setCompoundDrawablePadding(dp(8));
         b.setPadding(dp(16),dp(10),dp(16),dp(10));
     }
     private Button setting(LinearLayout page,String title,String value,UiIcon.Shape shape,Runnable action) {
         Button b=action(t(title),action);
         b.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-        b.setBackground(ripple(CARD,14,CARD));
-        b.setCompoundDrawablesRelative(shape==null ? null : icon(shape,ACCENT),null,icon(CHEVRON,MUTED),null);
+        b.setBackground(ripple(theme.CARD,14,theme.CARD));
+        b.setCompoundDrawablesRelative(shape==null ? null : icon(shape,theme.TEXT),null,icon(CHEVRON,theme.MUTED),null);
         b.setCompoundDrawablePadding(dp(12));
         settingText(b,title,value);
         page.addView(b,new LinearLayout.LayoutParams(-1,-2)); return b;
@@ -481,25 +577,25 @@ public final class MainActivity extends Activity {
         String name=t(title);
         if (value==null) { button.setText(name); return; }
         android.text.SpannableString text=new android.text.SpannableString(name+"\n"+value);
-        text.setSpan(new android.text.style.ForegroundColorSpan(MUTED),name.length()+1,text.length(),0);
+        text.setSpan(new android.text.style.ForegroundColorSpan(theme.MUTED),name.length()+1,text.length(),0);
         text.setSpan(new android.text.style.RelativeSizeSpan(0.875f),name.length()+1,text.length(),0);
         button.setText(text);
     }
     private android.graphics.drawable.Drawable ripple(int fill,int radius,int stroke) {
         android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
-        bg.addState(new int[]{android.R.attr.state_focused},surface(fill,radius,TEXT));
+        bg.addState(new int[]{android.R.attr.state_focused},surface(fill,radius,fill==theme.ACTION ? theme.ON_ACTION : theme.TEXT));
         bg.addState(new int[]{},surface(fill,radius,stroke));
-        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x45ffffff),bg,null);
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((fill==theme.ACTION ? !darkMode : darkMode) ? 0x36ffffff : 0x28000000),bg,null);
     }
     private Button action(String text,Runnable action) {
         Button b=new Button(this); b.setText(text); b.setAllCaps(false); b.setTextSize(16);
-        b.setTextColor(TEXT); b.setMinWidth(0); b.setMinHeight(dp(48)); b.setPadding(dp(12),dp(10),dp(12),dp(10));
+        b.setTextColor(theme.TEXT); b.setMinWidth(0); b.setMinHeight(dp(48)); b.setPadding(dp(12),dp(10),dp(12),dp(10));
         b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
         b.setStateListAnimator(null);
-        b.setBackground(ripple(SELECTED,14,BORDER));
+        b.setBackground(ripple(theme.ACCENT,14,theme.BORDER));
         b.setOnClickListener(v -> action.run()); return b;
     }
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); refresh(); checkUpdate(false); }
     @Override protected void onStop() { if (preview != null) preview.stop(); super.onStop(); }
     @Override protected void onDestroy() { destroyed = true; if (sheet != null) sheet.dismiss(); if (preview != null) preview.shutdown(); super.onDestroy(); }
     private void refresh() {
@@ -512,7 +608,7 @@ public final class MainActivity extends Activity {
         boolean output="phone".equals(prefs.getString("outputMode","bluetooth"))
             ? prefs.getBoolean("speakerConsent",false) : !prefs.getString("address","").isEmpty();
         status.setText(setupTitle(lang(),access,output));
-        status.setTextColor(access && output ? READY : WARNING);
+        status.setTextColor(access && output ? theme.READY : theme.WARNING);
         settingText(accessRow,"Akses notifikasi",t(access ? "Diizinkan" : "Belum diizinkan"));
         settingText(outputRow,"Output audio",outputLabel());
     }

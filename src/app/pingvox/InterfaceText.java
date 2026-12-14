@@ -12,6 +12,18 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Tampilan": return text(lang,id,"Appearance","Penampilan","外观");
+            case "Mode gelap": return text(lang,id,"Dark mode","Mod gelap","深色模式");
+            case "Catatan rilis GitHub": return text(lang,id,"GitHub release notes","Nota keluaran GitHub","GitHub 发布说明");
+            case "Tidak ada catatan rilis.": return text(lang,id,"No release notes provided.","Tiada nota keluaran.","未提供发布说明。");
+            case "Cek lagi": return text(lang,id,"Check again","Semak lagi","重新检查");
+            case "Update": return text(lang,id,"Update","Kemas kini","更新");
+            case "Update tersedia": return text(lang,id,"Update available","Kemas kini tersedia","有新版本");
+            case "Versi terbaru": return text(lang,id,"Latest version","Versi terkini","最新版本");
+            case "Unduh dari GitHub": return text(lang,id,"Download from GitHub","Muat turun dari GitHub","从 GitHub 下载");
+            case "Mengecek update…": return text(lang,id,"Checking for updates…","Menyemak kemas kini…","正在检查更新…");
+            case "Gagal mengecek update. Coba lagi nanti.": return text(lang,id,"Could not check for updates. Try again later.","Tidak dapat menyemak kemas kini. Cuba lagi nanti.","无法检查更新，请稍后再试。");
+            case "PingVox sudah versi terbaru.": return text(lang,id,"PingVox is up to date.","PingVox sudah versi terkini.","PingVox 已是最新版本。");
             case "Studio suara": return text(lang,id,"Voice studio","Studio suara","语音工作室");
             case "Pratinjau manual · dapat terdengar di speaker": return text(lang,id,"Manual preview · may play on speaker","Pratonton manual · boleh dimainkan pada pembesar suara","手动试听 · 可能通过扬声器播放");
             case "Yang akan dibacakan": return text(lang,id,"What PingVox will say","Apa yang akan dibaca","播报内容");
@@ -41,10 +53,10 @@ final class InterfaceText {
             case "Dikembangkan oleh": return text(lang,id,"Developed by","Dibangunkan oleh","开发者：");
             case "Isi chat tidak disimpan": return text(lang,id,"Message content is not stored","Kandungan mesej tidak disimpan","不保存消息内容");
             case "Penjelasan privasi": return text(lang,
-                "PingVox membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. PingVox tidak meminta izin internet.",
-                "PingVox reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. PingVox does not request internet permission.",
-                "PingVox membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. PingVox tidak meminta kebenaran internet.",
-                "PingVox 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。PingVox 不请求互联网权限。");
+                "PingVox membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. Internet hanya digunakan untuk mengecek rilis di GitHub. Isi notifikasi dan nama chat tidak dikirim.",
+                "PingVox reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. Internet access is used only to check GitHub releases. Notification contents and chat names are not sent.",
+                "PingVox membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. Internet hanya digunakan untuk menyemak keluaran di GitHub. Kandungan pemberitahuan dan nama sembang tidak dihantar.",
+                "PingVox 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。网络仅用于检查 GitHub 发行版本，不会发送通知内容或聊天名称。");
             case "Tidak berafiliasi dengan WhatsApp atau Meta.": return text(lang,id,"Not affiliated with WhatsApp or Meta.","Tidak bergabung dengan WhatsApp atau Meta.","与 WhatsApp 或 Meta 无关联。");
             case "Perangkat": return text(lang,id,"Device","Peranti","设备");
             case "Chat": return text(lang,id,"Chats","Sembang","聊天");

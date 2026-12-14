@@ -2,16 +2,12 @@ package app.pingvox;
 
 public final class UiThemeTest {
     public static void main(String[] args) {
-        contrast(UiTheme.TEXT, UiTheme.CARD, 4.5);
-        contrast(UiTheme.MUTED, UiTheme.CARD, 4.5);
-        contrast(UiTheme.INK, UiTheme.ACCENT, 4.5);
-        contrast(UiTheme.TEXT, UiTheme.HERO_START, 4.5);
-        contrast(UiTheme.TEXT, UiTheme.HERO_END, 4.5);
-        contrast(UiTheme.MUTED, UiTheme.HERO_START, 4.5);
-        contrast(UiTheme.MUTED, UiTheme.HERO_END, 4.5);
-        contrast(UiTheme.READY, UiTheme.HERO_START, 4.5);
-        contrast(UiTheme.WARNING, UiTheme.HERO_START, 4.5);
-        contrast(UiTheme.FIELD_BORDER, UiTheme.CARD, 3);
+        checkPalette(UiTheme.LIGHT);
+        checkPalette(UiTheme.DARK);
+        require(luminance(UiTheme.DARK.BACKGROUND)<0.04,"Dark mode needs a dark canvas");
+        require(luminance(UiTheme.LIGHT.BACKGROUND)>0.8,"Light mode needs a light canvas");
+        require(!UiTheme.dark(null) && !UiTheme.dark("system"),"Unset or legacy preferences should start light");
+        require(UiTheme.dark("dark") && !UiTheme.dark("light"),"The switch must control dark mode");
         for (String lang : InterfaceText.CODES) {
             require(!UiTheme.setupTitle(lang, false, true).equals(UiTheme.setupTitle(lang, true, true)), "Missing permission must not look configured");
             require(!UiTheme.setupTitle(lang, true, false).equals(UiTheme.setupTitle(lang, true, true)), "Missing audio selection must not look configured");
@@ -20,7 +16,22 @@ public final class UiThemeTest {
         require(VoiceDemo.script("en","","Andi","","Sample text",false).contains("Sample text"), "Blank message needs the sample text");
         require(VoiceDemo.script("en","","Andi","Private demo text","Sample text",true).equals(Rules.localized("en","","Andi",null,true)), "Call preview must not read the message");
         require(VoiceDemo.script("en","{name}: {message}","Andi","Hello","Sample text",false).equals("Andi: Hello"), "Preview must honor the selected template");
-        System.out.println("PingVox UI: 22 contrast, setup and voice preview checks passed");
+        System.out.println("PingVox UI: 42 theme, contrast, setup and voice preview checks passed");
+    }
+    private static void checkPalette(UiTheme p) {
+        require((p.ACCENT & 255)>((p.ACCENT>>8)&255),"Accent must be blue");
+        contrast(p.TEXT,p.BACKGROUND,4.5);
+        contrast(p.TEXT,p.CARD,4.5);
+        contrast(p.MUTED,p.CARD,4.5);
+        contrast(p.TEXT,p.ACCENT,4.5);
+        contrast(p.MUTED,p.ACCENT,4.5);
+        contrast(p.TEXT,p.HERO_END,4.5);
+        contrast(p.MUTED,p.HERO_END,4.5);
+        contrast(p.READY,p.ACCENT,4.5);
+        contrast(p.WARNING,p.ACCENT,4.5);
+        contrast(p.ON_ACTION,p.ACTION,4.5);
+        contrast(p.FIELD_BORDER,p.FIELD,3);
+        contrast(p.BORDER,p.CARD,3);
     }
     private static void contrast(int a, int b, double min) {
         double l = luminance(a), r = luminance(b);
