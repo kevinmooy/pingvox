@@ -12,6 +12,17 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Studio suara": return text(lang,id,"Voice studio","Studio suara","语音工作室");
+            case "Pratinjau manual · dapat terdengar di speaker": return text(lang,id,"Manual preview · may play on speaker","Pratonton manual · boleh dimainkan pada pembesar suara","手动试听 · 可能通过扬声器播放");
+            case "Yang akan dibacakan": return text(lang,id,"What PingVox will say","Apa yang akan dibaca","播报内容");
+            case "Ubah contoh": return text(lang,id,"Edit sample","Ubah contoh","编辑示例");
+            case "Pesan": return text(lang,id,"Message","Mesej","消息");
+            case "Panggilan": return text(lang,id,"Call","Panggilan","来电");
+            case "Putar preview": return text(lang,id,"Play preview","Mainkan pratonton","播放试听");
+            case "Stop": return text(lang,id,"Stop","Henti","停止");
+            case "Status pengaturan": return text(lang,id,"Setup status","Status persediaan","设置状态");
+            case "Sumber notifikasi": return text(lang,id,"Notification sources","Sumber pemberitahuan","通知来源");
+            case "Privasi": return text(lang,id,"Privacy","Privasi","隐私");
             case "Tidak ada aplikasi untuk membuka tautan.": return text(lang,id,"No app can open this link.","Tiada aplikasi untuk membuka pautan ini.","没有应用可以打开此链接。");
             case "Tentang": return text(lang,id,"About","Perihal","关于");
             case "Tentang PingVox": return text(lang,id,"About PingVox","Perihal PingVox","关于 PingVox");

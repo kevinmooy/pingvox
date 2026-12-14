@@ -6,8 +6,9 @@ j="$sdk/platforms/android-36/android.jar"
 b="$sdk/build-tools/36.1.0"
 rm -rf -- build/classes build/dex build/tests
 mkdir -p build/{classes,dex,tests} dist
-javac -encoding UTF-8 -d build/tests src/app/pingvox/Rules.java tests/RulesTest.java
+javac -encoding UTF-8 -d build/tests src/app/pingvox/{Rules,InterfaceText,UiTheme,VoiceDemo}.java tests/{Rules,UiTheme}Test.java
 java -cp build/tests app.pingvox.RulesTest
+java -cp build/tests app.pingvox.UiThemeTest
 javac -encoding UTF-8 --release 11 -classpath "$j" -d build/classes src/app/pingvox/*.java
 jar cf build/classes.jar -C build/classes .
 "$b/d8.bat" --lib "$j" --min-api 33 --output build/dex build/classes.jar
