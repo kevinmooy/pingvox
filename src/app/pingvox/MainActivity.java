@@ -1,22 +1,57 @@
 package app.pingvox;
 
-import android.app.*;
-import android.content.*;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
-import android.media.*;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.provider.Settings;
-import android.speech.tts.*;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.text.InputFilter;
-import android.widget.*;
-import java.util.*;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 import static app.pingvox.UiTheme.setupTitle;
-import static app.pingvox.UiIcon.Shape.*;
+import static app.pingvox.UiIcon.Shape.BELL;
+import static app.pingvox.UiIcon.Shape.CHAT;
+import static app.pingvox.UiIcon.Shape.CHEVRON;
+import static app.pingvox.UiIcon.Shape.DOWN;
+import static app.pingvox.UiIcon.Shape.HEADPHONES;
+import static app.pingvox.UiIcon.Shape.LANGUAGE;
+import static app.pingvox.UiIcon.Shape.PLAY;
+import static app.pingvox.UiIcon.Shape.SETTINGS;
+import static app.pingvox.UiIcon.Shape.SHIELD;
+import static app.pingvox.UiIcon.Shape.WAVE;
 
 public final class MainActivity extends Activity {
     private TextView status, voiceStatus, chatCount;
     private Button accessRow, outputRow;
+    private PanelBridge.DeviceState composeDevice;
+    private final String[][] voiceDraft = new String[2][3];
+    private String voiceStatusText = "";
+    private java.util.function.Consumer<String> voiceStatusObserver;
     private final List<Button> updateButtons=new ArrayList<>();
     private GitHubUpdate latestRelease;
     private boolean checkingUpdate, manualUpdate;
@@ -38,6 +73,8 @@ public final class MainActivity extends Activity {
     private LinearLayout brandRow;
     private Dialog sheet;
     private boolean callDemo;
+    private Bundle composeStudioState;
+    private java.util.function.Consumer<String> studioContact;
     private TextView spokenDemo, demoSource;
     private Button[] demoModes;
     private LinearLayout demoMessageFields, demoEditor;
@@ -95,10 +132,18 @@ public final class MainActivity extends Activity {
             subtitle.setGravity(android.view.Gravity.CENTER);
             subtitle.setPadding(dp(4),dp(4),dp(4),dp(4));
         }
-        devicePanel(sections[0]);
-        settingsPanel(sections[3]);
-        voicePanel(sections[1]);
-        chatPanel(sections[2]);
+        if (!mountComposeDevice(sections[0])) devicePanel(sections[0]);
+        if (!mountComposeSettings(sections[3])) settingsPanel(sections[3]);
+        for (int i=0;i<2;i++) for(int j=0;j<3;j++) {
+            String saved=prefs.getString(templateKey(i==1,j),"");
+            voiceDraft[i][j]=state==null ? saved : state.getString("template_"+i+"_"+j,saved);
+            if(voiceDraft[i][j].isBlank() && (state==null || !state.containsKey("template_"+i+"_"+j)))
+                voiceDraft[i][j]=Rules.defaultTemplate(voiceLang(),j);
+        }
+        sourceIndex=state==null ? 0 : state.getInt("sourceIndex",0);
+        voiceStatusText=t("Menyiapkan Text-to-Speech…");
+        if (!mountComposeVoice(sections[1])) voicePanel(sections[1]);
+        if (!mountComposeChats(sections[2])) chatPanel(sections[2]);
         for (LinearLayout panel : sections) buildFooter(panel);
         fab=action(t("Tes suara"), () -> showTest(null));
         primary(fab, PLAY);
@@ -115,11 +160,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(frame);
         if (state != null) {
-            for(int i=0;i<2;i++) for(int j=0;j<3;j++) {
-                EditText entry=templates[i][j];
-                entry.setText(state.getString("template_"+i+"_"+j,text(entry)));
-            }
-            selectSource(state.getInt("sourceIndex",0));
+
             int[] positions=state.getIntArray("positions");
             if(positions!=null) System.arraycopy(positions,0,pendingScroll,0,Math.min(positions.length,pendingScroll.length));
         }
@@ -278,6 +319,20 @@ public final class MainActivity extends Activity {
             .setNegativeButton("GitHub",(d,w)->openProfile("https://github.com/kevinmooy"))
             .setPositiveButton(t("Tutup"),null).show();
     }
+    private boolean mountComposeSettings(LinearLayout section) {
+        // The legacy signed build does not package the optional Gradle-only UI.
+        try {
+            Class.forName("app.pingvox.ComposeSettings")
+                .getMethod("mount", Activity.class, LinearLayout.class, UiTheme.class,
+                    boolean.class, Runnable.class)
+                .invoke(null,this,section,theme,darkMode,(Runnable)this::refreshDevicePolicy);
+            return true;
+        } catch (ClassNotFoundException legacyBuild) {
+            return false;
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot mount the Compose settings panel",failure);
+        }
+    }
     private void settingsPanel(LinearLayout section) {
         LinearLayout locale=card(section,"Bahasa aplikasi");
         setting(locale,"Bahasa aplikasi",InterfaceText.NAMES[InterfaceText.index(lang())],LANGUAGE, () -> new AlertDialog.Builder(this).setTitle(t("Bahasa aplikasi"))
@@ -311,7 +366,24 @@ public final class MainActivity extends Activity {
         });
         label(speech,"Jika tidak dicentang, notifikasi juga bisa dibacakan saat layar menyala. Output audio harus tetap sesuai pilihanmu.",14);
     }
+    private boolean mountComposeDevice(LinearLayout section) {
+        return PanelBridge.mount("ComposeDevice", new Class<?>[]{Activity.class, LinearLayout.class,
+            UiTheme.class, boolean.class, java.util.function.Consumer.class, Runnable.class,
+            Runnable.class, Runnable.class, Runnable.class}, this, section, theme, darkMode,
+            (java.util.function.Consumer<PanelBridge.DeviceState>) state -> composeDevice = state,
+            (Runnable) this::openNotificationSettings, (Runnable) this::chooseOutput,
+            (Runnable) this::disableOutput, (Runnable) this::openAppDetails);
+    }
+    private void disableOutput() {
+        prefs.edit().remove("address").remove("name").remove("outputMode").remove("speakerConsent").apply();
+        refresh();
+    }
+    private void openAppDetails() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", getPackageName(), null)));
+    }
     private void refreshDevicePolicy() {
+        if (composeDevice != null) refresh();
         if(devicePolicy!=null) devicePolicy.setText(t(prefs.getBoolean(Rules.SCREEN_OFF_ONLY,true)
             ? "Notifikasi dibacakan hanya saat layar mati, lewat output audio pilihanmu. Ubah di Pengaturan."
             : "Notifikasi dapat dibacakan saat layar menyala atau mati, lewat output audio pilihanmu. Ubah di Pengaturan."));
@@ -328,15 +400,43 @@ public final class MainActivity extends Activity {
         LinearLayout page=card(section,"Perangkat dan izin");
         accessRow=setting(page,"Akses notifikasi",null,BELL,this::openNotificationSettings);
         outputRow=setting(page,"Output audio",null,HEADPHONES,this::chooseOutput);
-        setting(page,"Nonaktifkan output",null,HEADPHONES, () -> {
-            prefs.edit().remove("address").remove("name").remove("outputMode").remove("speakerConsent").apply(); refresh();
-        });
+        setting(page,"Nonaktifkan output",null,HEADPHONES,this::disableOutput);
         LinearLayout details = disclosure(page,"Bantuan izin");
         label(details,"Akses dibatasi? Buka Info aplikasi dan periksa menu ⋮. Pilih Izinkan setelan terbatas hanya jika kamu mempercayai APK ini, lalu kembali ke Akses notifikasi.",15);
-        button(details,"Buka info PingVox", () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            android.net.Uri.fromParts("package", getPackageName(), null))));
+        button(details,"Buka info PingVox",this::openAppDetails);
     }
     private void openNotificationSettings() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+    private boolean mountComposeVoice(LinearLayout section) {
+        PanelBridge.VoiceDraft draft=new PanelBridge.VoiceDraft() {
+            public String text(int source,int kind) { return voiceDraft[source][kind]; }
+            public void setText(int source,int kind,String value) { voiceDraft[source][kind]=value; }
+            public int source() { return sourceIndex; }
+            public void select(int index) { sourceIndex=index; }
+            public void save(int source) { saveVoiceDraft(source); }
+            public String status() { return voiceStatusText; }
+            public void observe(java.util.function.Consumer<String> listener) { voiceStatusObserver=listener; }
+        };
+        return PanelBridge.mount("ComposeVoice",new Class<?>[]{Activity.class,LinearLayout.class,UiTheme.class,
+            boolean.class,PanelBridge.VoiceDraft.class,Runnable.class},this,section,theme,darkMode,draft,(Runnable)this::chooseVoice);
+    }
+    private String templateText(int source,int kind) {
+        EditText legacy=templates[source][kind];
+        return legacy==null ? voiceDraft[source][kind] : text(legacy);
+    }
+    private void saveVoiceDraft(int source) {
+        SharedPreferences.Editor editor=prefs.edit();
+        for(int kind=0;kind<3;kind++) {
+            String value=templateText(source,kind), fallback=Rules.defaultTemplate(voiceLang(),kind);
+            String key=templateKey(source==1,kind);
+            if(value.isBlank() || value.equals(fallback)) {
+                editor.remove(key);
+                voiceDraft[source][kind]=fallback;
+                if(templates[source][kind]!=null) templates[source][kind].setText(fallback);
+            } else editor.putString(key,value);
+        }
+        editor.apply();
+        toast("Kalimat disimpan.");
+    }
     private void voicePanel(LinearLayout section) {
         LinearLayout page=card(section,"Atur suara dan kalimat");
         setting(page,"Bahasa suara",InterfaceText.NAMES[InterfaceText.index(voiceLang())],WAVE, () ->
@@ -372,24 +472,13 @@ public final class MainActivity extends Activity {
             String[] labels={"Pesan pribadi","Pesan grup","Panggilan masuk"};
             String[][] tokens={{"{name}","{message}"},{"{name}","{message}","{group name}"},{"{name}"}};
             for(int j=0;j<3;j++) {
-                String initial=prefs.getString(templateKey(work,j),"");
-                EditText entry=field(panel,labels[j],initial.isBlank() ? Rules.defaultTemplate(voiceLang(),j) : initial,240);
+                EditText entry=field(panel,labels[j],voiceDraft[i][j],240);
                 templates[i][j]=entry;
                 tokenButtons(panel,entry,tokens[j]);
             }
-            button(panel,"Simpan kalimat",()->{
-                SharedPreferences.Editor edit=prefs.edit();
-                for(int j=0;j<3;j++) {
-                    EditText entry=templates[index][j];
-                    String value=text(entry);
-                    if(value.isBlank() || value.equals(Rules.defaultTemplate(voiceLang(),j))) {
-                        edit.remove(templateKey(work,j)); entry.setText(Rules.defaultTemplate(voiceLang(),j));
-                    } else edit.putString(templateKey(work,j),value);
-                }
-                edit.apply(); toast("Kalimat disimpan.");
-            });
+            button(panel,"Simpan kalimat",()->saveVoiceDraft(index));
         }
-        selectSource(0);
+        selectSource(sourceIndex);
     }
     private void tokenButtons(LinearLayout panel,EditText entry,String[] tokens) {
         LinearLayout row=new LinearLayout(this);
@@ -425,6 +514,20 @@ public final class MainActivity extends Activity {
             sourceButtons[i].setBackground(ripple(selected ? theme.ACCENT : theme.FIELD,14,selected ? theme.BORDER : theme.FIELD));
         }
     }
+    private boolean mountComposeChats(LinearLayout section) {
+        try {
+            Class.forName("app.pingvox.ComposeChats")
+                .getMethod("mount", Activity.class, LinearLayout.class, UiTheme.class,
+                    boolean.class, Runnable.class, Runnable.class)
+                .invoke(null, this, section, theme, darkMode,
+                    (Runnable) this::chooseChats, (Runnable) this::confirmClearChatNames);
+            return true;
+        } catch (ClassNotFoundException legacyBuild) {
+            return false;
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot mount the Compose chats panel", failure);
+        }
+    }
     private void chatPanel(LinearLayout section) {
         LinearLayout page=card(section,"Jangan bacakan chat");
         chatCount=label(page,"",16);
@@ -432,13 +535,16 @@ public final class MainActivity extends Activity {
         setting(page,"Pilih chat WhatsApp",null,CHAT,this::chooseChats);
         LinearLayout privacy=card(section,"Privasi");
         label(privacy,"Isi chat tidak disimpan",15);
-        setting(privacy,"Hapus riwayat nama chat",null,SHIELD,()->new AlertDialog.Builder(this)
+        setting(privacy,"Hapus riwayat nama chat",null,SHIELD,this::confirmClearChatNames);
+    }
+    private void confirmClearChatNames() {
+        new AlertDialog.Builder(this)
             .setTitle(t("Hapus riwayat nama chat"))
             .setMessage(t("Hapus nama chat yang terdeteksi dari perangkat ini? Daftar pengecualian tetap tersimpan."))
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(t("Hapus"),(d,w)->{
                 prefs.edit().remove("recentChats").apply(); toast("Riwayat nama chat dihapus.");
-            }).show());
+            }).show();
     }
     private void switchPanel(int index) {
         activePanel=index;
@@ -460,6 +566,10 @@ public final class MainActivity extends Activity {
     private void showTest(Bundle state) {
         if(sheet!=null) return;
         Dialog dialog=new Dialog(this); sheet=dialog; fab.setVisibility(android.view.View.GONE);
+        if (mountComposeStudio(dialog,state)) {
+            openStudioDialog(dialog);
+            return;
+        }
         callDemo=state!=null && state.getBoolean("callDemo");
         LinearLayout shell=column(); shell.setBackground(surface(theme.CARD,28,theme.BORDER));
         shell.setPadding(dp(16),dp(8),dp(16),dp(8));
@@ -520,9 +630,39 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams stopSize=new LinearLayout.LayoutParams(-2,-2); stopSize.setMarginStart(dp(8));
         controls.addView(stop,stopSize);
         selectDemo(callDemo);
-        dialog.setContentView(shell); dialog.setTitle(t("Tes suara")); shell.requestFocus();
+        dialog.setContentView(shell);
+        shell.requestFocus();
+        openStudioDialog(dialog);
+    }
+    private boolean mountComposeStudio(Dialog dialog,Bundle state) {
+        Bundle snapshot=new Bundle();
+        if(state!=null) snapshot.putAll(state.getBundle("composeStudio") != null ? state.getBundle("composeStudio") : state);
+        PanelBridge.Studio bridge=new PanelBridge.Studio() {
+            public String format(boolean call,boolean business,String sender,String message) {
+                return VoiceDemo.script(voiceLang(),templateText(business ? 1 : 0,call ? 2 : 0),sender,message,sampleMessage(),call);
+            }
+            public void save(boolean call,boolean business,boolean editor,String sender,String message) {
+                snapshot.putBoolean("callDemo",call);
+                snapshot.putBoolean("businessPreview",business);
+                snapshot.putBoolean("demoEditor",editor);
+                snapshot.putString("testSender",sender);
+                snapshot.putString("testMessage",message);
+            }
+            public void play(String script) { playScript(script); }
+            public void stop() { stopDemo(); }
+            public void pickContact() { MainActivity.this.pickContact(); }
+            public void contactListener(java.util.function.Consumer<String> listener) { studioContact=listener; }
+        };
+        boolean mounted=PanelBridge.mount("ComposeStudio",new Class<?>[]{Activity.class,Dialog.class,UiTheme.class,
+            boolean.class,Bundle.class,PanelBridge.Studio.class},this,dialog,theme,darkMode,snapshot,bridge);
+        if(mounted) composeStudioState=snapshot;
+        return mounted;
+    }
+    private void openStudioDialog(Dialog dialog) {
+        dialog.setTitle(t("Tes suara"));
         dialog.setOnDismissListener(d -> {
             if(!destroyed) stopDemo();
+            composeStudioState=null; studioContact=null;
             sheet=null; fab.setVisibility(android.view.View.VISIBLE); fab.requestFocus();
         });
         android.view.Window w=dialog.getWindow();
@@ -552,7 +692,7 @@ public final class MainActivity extends Activity {
     private void stopDemo() { if(preview!=null) preview.stop(); }
     private String demoScript(boolean call) {
         boolean business=businessPreview.isChecked();
-        return VoiceDemo.script(voiceLang(),text(templates[business ? 1 : 0][call ? 2 : 0]),text(sender),text(message),sampleMessage(),call);
+        return VoiceDemo.script(voiceLang(),templateText(business ? 1 : 0,call ? 2 : 0),text(sender),text(message),sampleMessage(),call);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
@@ -560,9 +700,14 @@ public final class MainActivity extends Activity {
         int[] positions=new int[contents.length];
         for(int i=0;i<positions.length;i++) positions[i]=pendingScroll[i]>=0 ? pendingScroll[i] : contents[i].getScrollY();
         state.putIntArray("positions",positions);
-        for(int i=0;i<2;i++) for(int j=0;j<3;j++) state.putString("template_"+i+"_"+j,text(templates[i][j]));
+        for(int i=0;i<2;i++) for(int j=0;j<3;j++) state.putString("template_"+i+"_"+j,templateText(i,j));
         state.putInt("sourceIndex",sourceIndex);
         if(sheet!=null) {
+            state.putBoolean("sheet",true);
+            if(composeStudioState!=null) {
+                state.putBundle("composeStudio",new Bundle(composeStudioState));
+                return;
+            }
             state.putBoolean("callDemo",callDemo);
             state.putBoolean("demoEditor",demoEditor.getVisibility()==android.view.View.VISIBLE);
             state.putBoolean("sheet",true); state.putString("testSender",text(sender)); state.putString("testMessage",text(message)); state.putBoolean("businessPreview",businessPreview.isChecked());
@@ -739,7 +884,6 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() { if (preview != null) preview.stop(); super.onStop(); }
     @Override protected void onDestroy() { destroyed = true; if (sheet != null) sheet.dismiss(); if (preview != null) preview.shutdown(); super.onDestroy(); }
     private void refresh() {
-        if (status == null) return;
         if (chatCount != null) {
             long count=prefs.getString("excludedChats","").lines().filter(s->!s.isBlank()).count();
             chatCount.setText(t("Chat dikecualikan") + ": " + count);
@@ -747,6 +891,9 @@ public final class MainActivity extends Activity {
         boolean access = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Reader.class));
         boolean output="phone".equals(prefs.getString("outputMode","bluetooth"))
             ? prefs.getBoolean("speakerConsent",false) : !prefs.getString("address","").isEmpty();
+        if (composeDevice != null) composeDevice.update(access, outputLabel(), output,
+            prefs.getBoolean(Rules.SCREEN_OFF_ONLY, true));
+        if (status == null) return;
         status.setText(setupTitle(lang(),access,output));
         status.setTextColor(access && output ? theme.READY : theme.WARNING);
         settingText(accessRow,"Akses notifikasi",t(access ? "Diizinkan" : "Belum diizinkan"));
@@ -800,19 +947,28 @@ public final class MainActivity extends Activity {
         }
         if (sheet == null || request != CONTACT || result != RESULT_OK || data == null || data.getData() == null) return;
         try (Cursor c = getContentResolver().query(data.getData(),new String[]{ContactsContract.Contacts.DISPLAY_NAME},null,null,null)) {
-            if (c != null && c.moveToFirst() && !c.isNull(0)) { sender.setText(c.getString(0)); return; }
+            if (c != null && c.moveToFirst() && !c.isNull(0)) {
+                if(studioContact!=null) studioContact.accept(c.getString(0));
+                else if(sender!=null) sender.setText(c.getString(0));
+                return;
+            }
         } catch (RuntimeException ignored) { }
         toast("Nama kontak tidak bisa dibaca. Ketik nama secara manual.");
     }
+    private void setVoiceStatus(String value) {
+        voiceStatusText=value;
+        if(voiceStatus!=null) voiceStatus.setText(value);
+        if(voiceStatusObserver!=null) voiceStatusObserver.accept(value);
+    }
     private void updateVoiceLabel() {
-        if (!initialized) { voiceStatus.setText(t("Mesin suara Android belum siap.")); return; }
+        if (!initialized) { setVoiceStatus(t("Mesin suara Android belum siap.")); return; }
         try {
             String name = prefs.getString("voice", "");
             boolean available = Voices.select(preview,name,voiceLang());
             Voice active = available ? preview.getVoice() : null;
-            voiceStatus.setText(active == null ? t("Suara offline belum tersedia. Unduh di pengaturan Text-to-speech HP.")
+            setVoiceStatus(active == null ? t("Suara offline belum tersedia. Unduh di pengaturan Text-to-speech HP.")
                 : t("Suara") + ": " + (name.isEmpty() || !name.equals(active.getName()) ? t("Otomatis") + " · " : "") + active.getName());
-        } catch (RuntimeException e) { voiceStatus.setText(t("Gagal memuat suara Android.")); }
+        } catch (RuntimeException e) { setVoiceStatus(t("Gagal memuat suara Android.")); }
     }
     private void chooseVoice() {
         if (!initialized) { toast("Mesin suara Android belum siap."); return; }
@@ -829,8 +985,8 @@ public final class MainActivity extends Activity {
         }).show();
     }
     private String sampleMessage() { return InterfaceText.label(voiceLang(),"Halo, ini pesan percobaan."); }
-    private void play(boolean call) {
-        String spoken = demoScript(call);
+    private void play(boolean call) { playScript(demoScript(call)); }
+    private void playScript(String spoken) {
         if (spoken == null || spoken.isEmpty()) { toast("Isi teks tes dulu."); return; }
         try {
             if (!initialized || !Voices.select(preview,prefs.getString("voice",""),voiceLang())) {

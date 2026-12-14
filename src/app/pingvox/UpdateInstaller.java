@@ -8,13 +8,19 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.SystemClock;
-import java.io.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.security.MessageDigest;
 import javax.net.ssl.HttpsURLConnection;
 
 final class UpdateInstaller {
     private static final int LIMIT=32*1024*1024;
+    // Release hosting can change; accepted APKs must still use the installed release identity.
     private static final String CERT="433b8e294141c1b2955b9e9521c8f39f3bab4e6334d5166ea6b898ade0ed7dff";
     private UpdateInstaller() {}
 

@@ -9,3 +9,8 @@
 *.class
 .env
 /local.properties
+/.gradle/
+/.kotlin/
+/.idea/
+/app/build/
+*.iml

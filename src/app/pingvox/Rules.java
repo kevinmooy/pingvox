@@ -16,9 +16,6 @@ final class Rules {
     static boolean announcementAllowed(boolean screenOffOnly,boolean screenOn,boolean routeAllowed) {
         return routeAllowed && (!screenOffOnly || !screenOn);
     }
-    static boolean allowed(boolean selected, boolean screenOn, boolean headsetRoute) {
-        return selected && !screenOn && headsetRoute;
-    }
     static boolean language(String code) { return "id".equalsIgnoreCase(code) || "in".equalsIgnoreCase(code); }
     static boolean messageNotification(boolean category, boolean messagingStyle) { return category || messagingStyle; }
     static boolean incoming(boolean callCategory, int type, boolean fullScreen) {
@@ -68,9 +65,6 @@ final class Rules {
             }
         }
         return format(template, sender, body, call, lang);
-    }
-    static String format(String template, String sender, String body, boolean call) {
-        return format(template, sender, body, call, "id");
     }
     private static String format(String template, String sender, String body, boolean call, String lang) {
         return format(template,sender,body,call,lang,null);

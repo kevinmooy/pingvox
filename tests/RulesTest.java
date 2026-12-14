@@ -2,10 +2,6 @@ package app.pingvox;
 public class RulesTest {
     static void eq(Object expect,Object got) { if (!java.util.Objects.equals(expect,got)) throw new AssertionError("Expected "+expect+" got "+got); }
     public static void main(String[] args) {
-        eq(false, Rules.allowed(true,true,true));
-        eq(false, Rules.allowed(true,false,false));
-        eq(false, Rules.allowed(false,false,true));
-        eq(true, Rules.allowed(true,false,true));
         eq("Pesan WhatsApp dari Rani. Halo", Rules.message("Rani","Halo"));
         eq(null, Rules.message("Rani"," "));
         eq("Telepon masuk dari Rani", Rules.call("Rani"));
@@ -19,10 +15,10 @@ public class RulesTest {
         eq(false, Rules.language("en"));
         eq(true, Rules.messageNotification(false,true));
         eq(false, Rules.messageNotification(false,false));
-        eq("WA Rani: Halo", Rules.format("WA {nama}: {pesan}", "Rani", "Halo", false));
-        eq("Panggilan Rani", Rules.format("Panggilan {nama}", "Rani", null, true));
-        eq("Pesan WhatsApp dari Rani. Halo", Rules.format("", "Rani", "Halo", false));
-        eq("{pesan}: Halo", Rules.format("{nama}: {pesan}", "{pesan}", "Halo", false));
+        eq("WA Rani: Halo", Rules.localized("id", "WA {nama}: {pesan}", "Rani", "Halo", false));
+        eq("Panggilan Rani", Rules.localized("id", "Panggilan {nama}", "Rani", null, true));
+        eq("Pesan WhatsApp dari Rani. Halo", Rules.localized("id", "", "Rani", "Halo", false));
+        eq("{pesan}: Halo", Rules.localized("id", "{nama}: {pesan}", "{pesan}", "Halo", false));
         eq(true, Rules.excluded("Grup X\nGrup Y", "  GRUP x  "));
         eq(false, Rules.excluded("Grup X", "Grup XYZ"));
         eq(false, Rules.excluded("\n", ""));
@@ -70,6 +66,6 @@ public class RulesTest {
         eq("Andi: Hello", Rules.insertTemplateToken(": Hello",0,0,"{name}").replace("{name}","Andi"));
         eq("Hi {message}!", Rules.insertTemplateToken("Hi old!",3,6,"{message}"));
         eq("Hi {name}", Rules.insertTemplateToken("Hi ",-1,-1,"{name}"));
-        System.out.println("68 checks passed");
+        System.out.println("64 checks passed");
     }
 }

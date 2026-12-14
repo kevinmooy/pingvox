@@ -1,6 +1,6 @@
 package app.pingvox;
 
-final class UiTheme {
+public final class UiTheme {
     static final UiTheme LIGHT=new UiTheme(0xfff1f5fb,0xfffcfdff,0xffeaf1fa,
         0xff101c2e,0xff3d4c63,0xffabd9ff,0xff102641,0xfff7fbff,0xff263d5b,0xff607794,
         0xffd9edff,0xff145080,0xff593208,0xff122745);

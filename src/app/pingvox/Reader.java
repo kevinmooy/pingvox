@@ -2,13 +2,29 @@ package app.pingvox;
 
 import android.app.Notification;
 import android.app.Person;
-import android.content.*;
-import android.media.*;
-import android.os.*;
-import android.service.notification.*;
-import android.speech.tts.*;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.telecom.TelecomManager;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
 
 public final class Reader extends NotificationListenerService {
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -24,6 +40,7 @@ public final class Reader extends NotificationListenerService {
         @Override public void run() {
             if(activeSpeech==null) return;
             if(!allowed()) stopSpeech();
+            // The output can change while a device stays connected, without a removal callback.
             else main.postDelayed(this,60);
         }
     };
@@ -142,6 +159,7 @@ public final class Reader extends NotificationListenerService {
         boolean wa = "com.whatsapp".equals(pkg) || business;
         if (wa && !sourceEnabled(pkg)) return;
         Notification n = sbn.getNotification();
+        // Android group summaries repeat child notifications; announce the child only.
         if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || n.extras == null) return;
         Bundle x = n.extras;
         boolean call = Rules.incoming(Notification.CATEGORY_CALL.equals(n.category),x.getInt(Notification.EXTRA_CALL_TYPE,-1),n.fullScreenIntent != null);
@@ -184,6 +202,7 @@ public final class Reader extends NotificationListenerService {
             } else return;
         } catch (RuntimeException ignored) { return; }
         if (spoken == null || !allowed()) return;
+        // Messaging apps can repost the same message as a notification is updated.
         Long previous = seen.get(marker);
         if (previous != null && now - previous < (call ? 30000 : 120000)) return;
         seen.put(marker,now);

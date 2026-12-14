@@ -2,7 +2,11 @@ package app.pingvox;
 
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 final class Voices {
     static List<Voice> list(TextToSpeech tts, String lang) {
