@@ -21,12 +21,14 @@ public final class MainActivity extends Activity {
     private GitHubUpdate latestRelease;
     private boolean checkingUpdate, manualUpdate;
     private long lastUpdateCheck=-1;
-    private final ScrollView[] contents=new ScrollView[3];
-    private final LinearLayout[] sections=new LinearLayout[3];
-    private final Button[] tabButtons=new Button[3];
-    private int[] pendingScroll={-1,-1,-1};
+    private final ScrollView[] contents=new ScrollView[4];
+    private final LinearLayout[] sections=new LinearLayout[4];
+    private final Button[] tabButtons=new Button[4];
+    private final int[] pendingScroll={-1,-1,-1,-1};
+    private TextView devicePolicy;
     private int activePanel;
     private UiTheme theme;
+    private android.graphics.Typeface regularFont, semiboldFont, boldFont;
     private boolean darkMode;
     private Button fab;
     private LinearLayout brandRow;
@@ -47,7 +49,11 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences("prefs",0);
         darkMode=UiTheme.dark(prefs.getString("appearance","light"));
         theme=darkMode ? UiTheme.DARK : UiTheme.LIGHT;
-        setTheme(darkMode ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        setTheme(getResources().getIdentifier(darkMode ? "PingVoxDark" : "PingVoxLight","style",getPackageName()));
+        android.graphics.Typeface inter=getResources().getFont(getResources().getIdentifier("inter","font",getPackageName()));
+        regularFont=android.graphics.Typeface.create(inter,400,false);
+        semiboldFont=android.graphics.Typeface.create(inter,600,false);
+        boldFont=android.graphics.Typeface.create(inter,700,false);
         super.onCreate(state);
         android.view.Window window = getWindow();
         window.setDecorFitsSystemWindows(false);
@@ -59,29 +65,32 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(gutter),0,dp(gutter),0);
         LinearLayout header = column(); root.addView(header);
         buildHeader(header);
-        HorizontalScrollView tabs = new HorizontalScrollView(this);
-        tabs.setHorizontalScrollBarEnabled(false); tabs.setFillViewport(true);
         LinearLayout strip = new LinearLayout(this); strip.setBaselineAligned(false);
         strip.setPadding(dp(4),dp(4),dp(4),dp(4)); strip.setBackground(surface(theme.CARD,24,theme.BORDER));
-        tabs.addView(strip,new FrameLayout.LayoutParams(-2,-2));
         FrameLayout content = new FrameLayout(this); root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout.LayoutParams tabBar=new LinearLayout.LayoutParams(-1,-2);
         tabBar.topMargin=dp(6); tabBar.bottomMargin=dp(8);
-        root.addView(tabs,tabBar);
-        String[] names = {"Perangkat", "Suara", "Chat"};
+        root.addView(strip,tabBar);
+        String[] names = {"Perangkat", "Suara", "Chat", "Pengaturan"};
         for (int i=0;i<names.length;i++) {
             final int index=i;
             Button tab = action(t(names[i]), () -> switchPanel(index));
-            tab.setTextSize(14); tab.setPadding(dp(10),dp(6),dp(10),dp(6));
-            LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(-2,-2,1);
+            tab.setTextSize(12); tab.setPadding(dp(2),dp(6),dp(2),dp(6));
+            tab.setMaxLines(2);
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(0,-2,1);
             strip.addView(tab,tabLp); tabButtons[i]=tab;
-            ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+            ScrollView scroll = contentScroll();
             contents[i]=scroll; content.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
             LinearLayout section=column(); section.setPadding(0,dp(8),0,dp(20));
             scroll.addView(section); sections[i]=section;
+            TextView subtitle=label(section,"Notifikasi suara untuk WhatsApp",16);
+            subtitle.setTypeface(boldFont);
+            subtitle.setGravity(android.view.Gravity.CENTER);
+            subtitle.setPadding(dp(4),dp(4),dp(4),dp(4));
         }
         devicePanel(sections[0]);
-        appearancePanel(sections[0]);
+        settingsPanel(sections[3]);
         voicePanel(sections[1]);
         chatPanel(sections[2]);
         for (LinearLayout panel : sections) buildFooter(panel);
@@ -107,7 +116,7 @@ public final class MainActivity extends Activity {
             phraseEditor.setVisibility(state.getBoolean("phrasesOpen") ? android.view.View.VISIBLE : android.view.View.GONE);
             chatEditor.setVisibility(state.getBoolean("chatOpen") ? android.view.View.VISIBLE : android.view.View.GONE);
             int[] positions=state.getIntArray("positions");
-            if(positions!=null) pendingScroll=positions;
+            if(positions!=null) System.arraycopy(positions,0,pendingScroll,0,Math.min(positions.length,pendingScroll.length));
         }
         switchPanel(state == null ? 0 : state.getInt("panel"));
         if(state != null && state.getBoolean("sheet")) frame.post(() -> { if(!destroyed) showTest(state); });
@@ -227,13 +236,33 @@ public final class MainActivity extends Activity {
             .setNegativeButton("GitHub",(d,w)->openProfile("https://github.com/kevinmooy"))
             .setPositiveButton(t("Tutup"),null).show();
     }
-    private void appearancePanel(LinearLayout section) {
+    private void settingsPanel(LinearLayout section) {
         LinearLayout appearance=card(section,"Tampilan");
         Switch mode=toggle(appearance,"Mode gelap",darkMode);
         mode.setOnCheckedChangeListener((control,checked)->{
             prefs.edit().putString("appearance",checked ? "dark" : "light").apply();
             recreate();
         });
+        LinearLayout speech=card(section,"Pembacaan otomatis");
+        CheckBox screenOff=new CheckBox(this);
+        screenOff.setText(t("Bacakan hanya saat layar mati"));
+        screenOff.setTypeface(regularFont);
+        screenOff.setTextColor(theme.TEXT); screenOff.setTextSize(16);
+        screenOff.setMinHeight(dp(48));
+        screenOff.setButtonTintList(android.content.res.ColorStateList.valueOf(theme.TEXT));
+        screenOff.setBackground(ripple(theme.CARD,12,theme.CARD));
+        screenOff.setChecked(prefs.getBoolean(Rules.SCREEN_OFF_ONLY,true));
+        speech.addView(screenOff,new LinearLayout.LayoutParams(-1,-2));
+        screenOff.setOnCheckedChangeListener((control,checked)->{
+            prefs.edit().putBoolean(Rules.SCREEN_OFF_ONLY,checked).apply();
+            refreshDevicePolicy();
+        });
+        label(speech,"Jika tidak dicentang, notifikasi juga bisa dibacakan saat layar menyala. Output audio harus tetap sesuai pilihanmu.",14);
+    }
+    private void refreshDevicePolicy() {
+        if(devicePolicy!=null) devicePolicy.setText(t(prefs.getBoolean(Rules.SCREEN_OFF_ONLY,true)
+            ? "Notifikasi dibacakan hanya saat layar mati, lewat output audio pilihanmu. Ubah di Pengaturan."
+            : "Notifikasi dapat dibacakan saat layar menyala atau mati, lewat output audio pilihanmu. Ubah di Pengaturan."));
     }
     private void devicePanel(LinearLayout section) {
         LinearLayout hero=card(section,null);
@@ -242,7 +271,8 @@ public final class MainActivity extends Activity {
         badge.setTextColor(theme.TEXT); badge.setLetterSpacing(0.03f);
         status=label(hero,"",28);
         status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        label(hero,"Notifikasi dibacakan saat layar mati dan output audio sesuai pilihanmu.",15);
+        devicePolicy=label(hero,"",15);
+        refreshDevicePolicy();
         LinearLayout page=card(section,"Perangkat dan izin");
         accessRow=setting(page,"Akses notifikasi",null,BELL,this::openNotificationSettings);
         outputRow=setting(page,"Output audio",null,HEADPHONES,this::chooseOutput);
@@ -335,13 +365,11 @@ public final class MainActivity extends Activity {
             tabButtons[i].setSelected(active);
             int color=active ? theme.TEXT : theme.MUTED;
             tabButtons[i].setTextColor(color);
-            tabButtons[i].setTypeface(android.graphics.Typeface.create(active ? "sans-serif-medium" : "sans-serif",0));
+            tabButtons[i].setTypeface(active ? semiboldFont : regularFont);
             tabButtons[i].setBackground(ripple(active ? theme.ACCENT : theme.CARD,20,active ? theme.FIELD_BORDER : theme.CARD));
-            tabButtons[i].setCompoundDrawablesRelative(null,icon(new UiIcon.Shape[]{HEADPHONES,WAVE,CHAT}[i],color),null,null);
+            tabButtons[i].setCompoundDrawablesRelative(null,icon(new UiIcon.Shape[]{HEADPHONES,WAVE,CHAT,SETTINGS}[i],color),null,null);
             tabButtons[i].setCompoundDrawablePadding(dp(3));
         }
-        Button selected=tabButtons[index];
-        selected.post(() -> { if(activePanel==index) selected.requestRectangleOnScreen(new android.graphics.Rect(0,0,selected.getWidth(),selected.getHeight()),true); });
         if(pendingScroll[index]>=0) contents[index].post(() -> { if(activePanel==index && pendingScroll[index]>=0) {
             contents[index].scrollTo(0,pendingScroll[index]); pendingScroll[index]=-1;
         }});
@@ -360,7 +388,7 @@ public final class MainActivity extends Activity {
         Button close=action("×",dialog::dismiss); close.setContentDescription(t("Tutup"));
         close.setMinWidth(dp(48)); close.setTextSize(24); close.setBackground(ripple(theme.CARD,14,theme.CARD));
         heading.addView(close,new LinearLayout.LayoutParams(-2,-2)); shell.addView(heading);
-        ScrollView sc=new ScrollView(this); sc.setFillViewport(true);
+        ScrollView sc=contentScroll();
         shell.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout page=column(); sc.addView(page);
         LinearLayout modes=new LinearLayout(this); modes.setBaselineAligned(false);
@@ -461,6 +489,12 @@ public final class MainActivity extends Activity {
             state.putBoolean("sheet",true); state.putString("testSender",text(sender)); state.putString("testMessage",text(message)); state.putBoolean("businessPreview",businessPreview.isChecked());
         }
     }
+    private ScrollView contentScroll() {
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        return scroll;
+    }
     private LinearLayout column() { LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); return box; }
     private LinearLayout disclosure(LinearLayout parent,String title) {
         LinearLayout box=column(); box.setVisibility(android.view.View.GONE);
@@ -517,7 +551,8 @@ public final class MainActivity extends Activity {
         t.setText(t(text)); t.setTextSize(size); t.setTextColor(size >= 20 ? theme.TEXT : theme.MUTED);
         t.setLineSpacing(dp(3),1f);
         t.setPadding(0,dp(4),0,dp(4));
-        if(size >= 20) { t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD); t.setAccessibilityHeading(true); }
+        t.setTypeface(size >= 20 ? boldFont : regularFont);
+        if(size >= 20) t.setAccessibilityHeading(true);
         page.addView(t); return t;
     }
     private EditText field(LinearLayout page,String hint,String value,int max) {
@@ -525,6 +560,7 @@ public final class MainActivity extends Activity {
         TextView fieldLabel = label(page,hint,14);
         e.setId(android.view.View.generateViewId());
         fieldLabel.setLabelFor(e.getId());
+        e.setTypeface(regularFont);
         e.setTextColor(theme.TEXT); e.setHintTextColor(theme.MUTED);
         e.setMinHeight(dp(52)); e.setPadding(dp(12),dp(10),dp(12),dp(10));
         android.graphics.drawable.StateListDrawable fieldBg=new android.graphics.drawable.StateListDrawable();
@@ -539,6 +575,7 @@ public final class MainActivity extends Activity {
     private void toast(String text) { Toast.makeText(this,t(text),Toast.LENGTH_LONG).show(); }
     private Switch toggle(LinearLayout page,String label,boolean checked) {
         Switch control=new Switch(this);
+        control.setTypeface(regularFont);
         control.setText(t(label)); control.setTextColor(theme.TEXT); control.setTextSize(16);
         control.setMinHeight(dp(48)); control.setPadding(dp(12),dp(4),dp(12),dp(4)); control.setChecked(checked);
         control.setSwitchMinWidth(dp(44)); control.setSwitchPadding(dp(8));
@@ -590,7 +627,7 @@ public final class MainActivity extends Activity {
     private Button action(String text,Runnable action) {
         Button b=new Button(this); b.setText(text); b.setAllCaps(false); b.setTextSize(16);
         b.setTextColor(theme.TEXT); b.setMinWidth(0); b.setMinHeight(dp(48)); b.setPadding(dp(12),dp(10),dp(12),dp(10));
-        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        b.setTypeface(semiboldFont);
         b.setStateListAnimator(null);
         b.setBackground(ripple(theme.ACCENT,14,theme.BORDER));
         b.setOnClickListener(v -> action.run()); return b;

@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 
 /** Small, decorative 24-unit line icons; the surrounding control provides its name. */
 final class UiIcon extends Drawable {
-    enum Shape { WAVE, HEADPHONES, CHAT, BELL, CHEVRON, DOWN, PLAY, SHIELD, LANGUAGE }
+    enum Shape { WAVE, HEADPHONES, CHAT, BELL, CHEVRON, DOWN, PLAY, SHIELD, LANGUAGE, SETTINGS }
     private static final int[] WAVE_HEIGHTS = {2,5,8,5,2};
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Shape shape;
@@ -44,6 +44,9 @@ final class UiIcon extends Drawable {
             case DOWN: line(c,6,9,12,15,18,9); break;
             case PLAY: line(c,8,4,20,12,8,20,8,4); break;
             case SHIELD: line(c,12,3,20,6,20,12,18,16,12,21,6,16,4,12,4,6,12,3); line(c,8,12,11,15,16,9); break;
+            case SETTINGS:
+                line(c,4,6,20,6); line(c,4,12,20,12); line(c,4,18,20,18);
+                line(c,8,4,8,8); line(c,15,10,15,14); line(c,10,16,10,20); break;
             case LANGUAGE:
                 c.drawCircle(12,12,8,paint); c.drawOval(9,4,15,20,paint); c.drawLine(4,12,20,12,paint); break;
         }

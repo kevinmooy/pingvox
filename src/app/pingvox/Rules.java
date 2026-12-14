@@ -1,6 +1,9 @@
 package app.pingvox;
 
 final class Rules {
+    static boolean sourceEnabled(String pkg,boolean personal,boolean business) {
+        return "com.whatsapp".equals(pkg) ? personal : "com.whatsapp.w4b".equals(pkg) && business;
+    }
     static boolean outputAllowed(String mode, boolean phone, boolean bluetooth, boolean consent) {
         switch (mode) {
             case "phone": return phone && consent;
@@ -8,6 +11,10 @@ final class Rules {
             case "bluetooth": return bluetooth;
             default: return false;
         }
+    }
+    static final String SCREEN_OFF_ONLY="screenOffOnly";
+    static boolean announcementAllowed(boolean screenOffOnly,boolean screenOn,boolean routeAllowed) {
+        return routeAllowed && (!screenOffOnly || !screenOn);
     }
     static boolean allowed(boolean selected, boolean screenOn, boolean headsetRoute) {
         return selected && !screenOn && headsetRoute;

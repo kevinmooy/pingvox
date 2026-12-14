@@ -50,6 +50,16 @@ public class RulesTest {
         eq("callTemplate", Rules.templateKey(false,true));
         eq("businessMessageTemplate", Rules.templateKey(true,false));
         eq("businessCallTemplate", Rules.templateKey(true,true));
-        System.out.println("48 checks passed");
+        eq(true, Rules.sourceEnabled("com.whatsapp", true, false));
+        eq(false, Rules.sourceEnabled("com.whatsapp", false, true));
+        eq(true, Rules.sourceEnabled("com.whatsapp.w4b", false, true));
+        eq(false, Rules.sourceEnabled("com.whatsapp.w4b", true, false));
+        eq(false, Rules.sourceEnabled("other.app", true, true));
+        eq(false, Rules.announcementAllowed(true, true, true));
+        eq(true, Rules.announcementAllowed(true, false, true));
+        eq(true, Rules.announcementAllowed(false, true, true));
+        eq(false, Rules.announcementAllowed(false, true, false));
+        eq(false, Rules.announcementAllowed(false, false, false));
+        System.out.println("58 checks passed");
     }
 }

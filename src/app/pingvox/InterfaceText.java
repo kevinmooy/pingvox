@@ -12,6 +12,12 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Pengaturan": return text(lang,id,"Settings","Tetapan","设置");
+            case "Pembacaan otomatis": return text(lang,id,"Automatic announcements","Bacaan automatik","自动播报");
+            case "Bacakan hanya saat layar mati": return text(lang,id,"Announce only when the screen is off","Baca hanya apabila skrin dimatikan","仅在屏幕关闭时播报");
+            case "Jika tidak dicentang, notifikasi juga bisa dibacakan saat layar menyala. Output audio harus tetap sesuai pilihanmu.": return text(lang,id,"When unchecked, announcements can also play with the screen on. Audio still has to match your selected output.","Jika tidak ditanda, pemberitahuan juga boleh dibaca ketika skrin hidup. Audio mesti sepadan dengan output pilihan.","取消勾选后，亮屏时也可以播报。音频仍需使用所选输出。");
+            case "Notifikasi dibacakan hanya saat layar mati, lewat output audio pilihanmu. Ubah di Pengaturan.": return text(lang,id,"Announces only when the screen is off, through your selected audio output. Change this in Settings.","Bacaan hanya apabila skrin dimatikan, melalui output audio pilihan. Ubah dalam Tetapan.","仅在屏幕关闭时通过所选音频输出播报。可在设置中更改。");
+            case "Notifikasi dapat dibacakan saat layar menyala atau mati, lewat output audio pilihanmu. Ubah di Pengaturan.": return text(lang,id,"Announces with the screen on or off, through your selected audio output. Change this in Settings.","Bacaan ketika skrin hidup atau mati, melalui output audio pilihan. Ubah dalam Tetapan.","亮屏或息屏时均可通过所选音频输出播报。可在设置中更改。");
             case "Tampilan": return text(lang,id,"Appearance","Penampilan","外观");
             case "Mode gelap": return text(lang,id,"Dark mode","Mod gelap","深色模式");
             case "Catatan rilis GitHub": return text(lang,id,"GitHub release notes","Nota keluaran GitHub","GitHub 发布说明");

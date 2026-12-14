@@ -19,18 +19,31 @@ public final class Reader extends NotificationListenerService {
     private TextToSpeech tts;
     private boolean ready;
     private boolean alive;
+    private String activeSpeech;
+    private final Runnable watchRoute=new Runnable() {
+        @Override public void run() {
+            if(activeSpeech==null) return;
+            if(!allowed()) stopSpeech();
+            else main.postDelayed(this,60);
+        }
+    };
     private SharedPreferences prefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsChanged = (p,k) -> {
-        if (("voice".equals(k) || "voiceLanguage".equals(k)) && this.initialized) { tts.stop(); configureVoice(); }
-        else stopIfUnsafe();
+        if ("voice".equals(k) || "voiceLanguage".equals(k) || "whatsAppEnabled".equals(k) || "businessEnabled".equals(k)) {
+            stopSpeech();
+            if (this.initialized && ("voice".equals(k) || "voiceLanguage".equals(k))) configureVoice();
+        } else stopIfUnsafe();
     };
     private boolean initialized;
     private final BroadcastReceiver screen = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { if (tts != null) tts.stop(); }
+        @Override public void onReceive(Context context, Intent intent) {
+            if(AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) stopSpeech();
+            else stopIfUnsafe();
+        }
     };
     private final AudioDeviceCallback routes = new AudioDeviceCallback() {
         @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
-            if (tts != null) tts.stop();
+            stopSpeech();
         }
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { stopIfUnsafe(); }
     };
@@ -41,12 +54,21 @@ public final class Reader extends NotificationListenerService {
         power = getSystemService(PowerManager.class);
         prefs = getSharedPreferences("prefs",0);
         prefs.registerOnSharedPreferenceChangeListener(settingsChanged);
-        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_ON),Context.RECEIVER_NOT_EXPORTED);
+        IntentFilter safetyEvents=new IntentFilter(Intent.ACTION_SCREEN_ON);
+        safetyEvents.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+        registerReceiver(screen,safetyEvents,Context.RECEIVER_NOT_EXPORTED);
         audio.registerAudioDeviceCallback(routes,main);
         tts = new TextToSpeech(this, code -> main.post(() -> {
             android.util.Log.i("PingVox", "TTS init=" + code);
             if (!alive || code != TextToSpeech.SUCCESS || tts == null) return;
             initialized = true;
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { main.post(() -> { if(id.equals(activeSpeech)) stopIfUnsafe(); }); }
+                @Override public void onDone(String id) { end(id); }
+                @Override public void onError(String id) { end(id); }
+                @Override public void onStop(String id,boolean interrupted) { end(id); }
+                private void end(String id) { main.post(() -> { if(id.equals(activeSpeech)) clearSpeech(); }); }
+            });
             configureVoice();
         }));
     }
@@ -61,27 +83,34 @@ public final class Reader extends NotificationListenerService {
         prefs.unregisterOnSharedPreferenceChangeListener(settingsChanged);
         unregisterReceiver(screen);
         audio.unregisterAudioDeviceCallback(routes);
-        if (tts != null) { tts.stop(); tts.shutdown(); }
+        stopSpeech();
+        if (tts != null) tts.shutdown();
         super.onDestroy();
     }
-    @Override public void onListenerDisconnected() { if (tts != null) tts.stop(); }
+    @Override public void onListenerDisconnected() { stopSpeech(); }
     static boolean headset(AudioDeviceInfo dev) {
         return dev.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || dev.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET || dev.getType() == AudioDeviceInfo.TYPE_BLE_SPEAKER;
     }
     private boolean allowed() {
         String address = prefs.getString("address", "");
         String mode = prefs.getString("outputMode", "bluetooth");
-        if (power.isInteractive() || (!"phone".equals(mode) && address.isEmpty())) return false;
+        boolean screenOffOnly=prefs.getBoolean(Rules.SCREEN_OFF_ONLY,true);
+        if (!Rules.announcementAllowed(screenOffOnly,power.isInteractive(),true) || (!"phone".equals(mode) && address.isEmpty())) return false;
         try {
             List<AudioDeviceInfo> output = audio.getAudioDevicesForAttributes(MEDIA);
             List<AudioDeviceInfo> connected = Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
             boolean matched = !output.isEmpty() && output.stream().allMatch(d -> headset(d) &&
                 (address.equals(d.getAddress()) || connected.stream().anyMatch(c -> headset(c) && c.getId() == d.getId() && address.equals(c.getAddress()))));
             boolean phone = !output.isEmpty() && output.stream().allMatch(d -> d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
-            return Rules.allowed(true, power.isInteractive(), Rules.outputAllowed(mode, phone, matched, prefs.getBoolean("speakerConsent", false)));
+            return Rules.announcementAllowed(screenOffOnly, power.isInteractive(), Rules.outputAllowed(mode, phone, matched, prefs.getBoolean("speakerConsent", false)));
         } catch (RuntimeException ignored) { return false; }
     }
-    private void stopIfUnsafe() { if (tts != null && !allowed()) tts.stop(); }
+    private void clearSpeech() { activeSpeech=null; main.removeCallbacks(watchRoute); }
+    private void stopSpeech() { clearSpeech(); if(tts!=null) tts.stop(); }
+    private void stopIfUnsafe() { if (activeSpeech!=null && !allowed()) stopSpeech(); }
+    private boolean sourceEnabled(String pkg) {
+        return Rules.sourceEnabled(pkg,prefs.getBoolean("whatsAppEnabled",true),prefs.getBoolean("businessEnabled",true));
+    }
     @Override public void onListenerConnected() {
         try {
             StatusBarNotification[] active = getActiveNotifications();
@@ -91,7 +120,7 @@ public final class Reader extends NotificationListenerService {
     private void rememberChat(StatusBarNotification sbn) {
         if (sbn == null) return;
         String pkg = sbn.getPackageName();
-        if (!"com.whatsapp".equals(pkg) && !"com.whatsapp.w4b".equals(pkg)) return;
+        if (!sourceEnabled(pkg)) return;
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0
             || Notification.CATEGORY_CALL.equals(n.category)
@@ -111,7 +140,7 @@ public final class Reader extends NotificationListenerService {
         String pkg = sbn.getPackageName();
         boolean business = "com.whatsapp.w4b".equals(pkg);
         boolean wa = "com.whatsapp".equals(pkg) || business;
-        if (wa && !prefs.getBoolean(business ? "businessEnabled" : "whatsAppEnabled", true)) return;
+        if (wa && !sourceEnabled(pkg)) return;
         Notification n = sbn.getNotification();
         if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || n.extras == null) return;
         Bundle x = n.extras;
@@ -152,7 +181,11 @@ public final class Reader extends NotificationListenerService {
         if (previous != null && now - previous < (call ? 30000 : 120000)) return;
         seen.put(marker,now);
         while (seen.size() > 96) seen.remove(seen.keySet().iterator().next());
-        tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString());
+        clearSpeech();
+        activeSpeech=UUID.randomUUID().toString();
+        if (tts.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,activeSpeech)==TextToSpeech.SUCCESS)
+            main.post(watchRoute);
+        else stopSpeech();
     }
     private static String str(CharSequence text) { return text == null ? null : text.toString(); }
 }
