@@ -1,35 +1,44 @@
-# PingVox: Voice Notifications
+# PingVox
 
-PingVox is an Android 13+ app that reads WhatsApp and WhatsApp Business message previews aloud and announces incoming calls when supported notifications are available. Automatic announcements default to screen-off only and require the selected audio route. In **Settings**, you can turn off **Announce only when the screen is off** or change Dark mode. Phone and Bluetooth speakers require an explicit privacy confirmation.
+Hear WhatsApp notifications through your earbuds without taking your phone out. PingVox runs on Android 13+, works with WhatsApp and WhatsApp Business, and can announce supported incoming-call notifications.
 
-## Getting started
+[Download the latest APK](https://github.com/kevinmooy/pingvox/releases/latest) · [Website and voice demo](https://pingvox.kmooy.com/) · [Changelog](CHANGELOG.md)
 
-PingVox uses the application ID `app.pingvox`. Android installs it separately from earlier releases. Grant notification access again and reselect your earbuds; previous settings are not migrated. Disable notification access for the old app to avoid duplicate announcements.
+## Why the screen-off default?
 
-1. Download `PingVox.apk` from [GitHub Releases](https://github.com/kevinmooy/pingvox/releases) and install it.
-2. Open the **Device** tab in PingVox, grant notification access, and choose an audio output: Bluetooth earbuds, phone speaker, or Bluetooth speaker. If you choose a speaker, people nearby can hear your announcements. For Bluetooth, enable **Media audio** in Android settings.
-3. In the **Voice** tab, under **App language**, choose English (default), Bahasa Indonesia, Bahasa Melayu, or Simplified Chinese (简体中文). App language changes the interface. Set Voice language separately to choose the language for default announcement phrases and available offline voices. Message text is read as received, not translated. If no offline voice is available, download one in Android's text-to-speech settings.
-4. Tap the floating **Test voice** button from any tab to preview a message or an incoming call. You can type a name or pick one from your contacts. Manual tests use the current audio output, including the phone speaker, and do not send messages or place calls.
-5. Customize the announcement text with `{name}` and `{message}`. WhatsApp and WhatsApp Business can each be enabled separately, with their own message and call templates. Disabling a source also stops collecting new chat names from that source. You can clear names collected previously from the Chats tab. The manual test sheet can preview either template set. To skip announcements from specific chats or groups, add one name per line in the **Chats** tab. You can also select a chat from names collected from WhatsApp notifications on this device. The picker cannot list chats that have not sent a notification. WhatsApp notifications will still appear as usual.
+If your phone is already in your hand, you can read the notification yourself. PingVox is for when it stays in your pocket. It checks the selected audio output before reading aloud and asks before using a speaker, because people nearby could hear the announcement. You can change the screen rule in Settings.
 
-## Developer and privacy
+## Screenshots
 
-Developed by Kevin Moy (`kevinmooy`). The in-app **About** dialog shows the version and privacy details. PingVox is not affiliated with WhatsApp or Meta.
+PingVox 0.0.6 on MuMuPlayer (Android 15).
 
-PingVox only stores observed chat names locally for the exclusion picker. You can clear those names in the app. It does not store or upload message contents or use Android Accessibility. The **Update** button checks GitHub’s public release metadata without sending notifications, contacts, or settings. A red dot indicates a newer stable APK. Tap **Download & install** to fetch and verify the APK in the app. Android may require permission to install from PingVox or an installation confirmation. PingVox does not disable Android protections. Contact selection for voice tests uses Android's contact picker and does not require permission to read your entire contact list.
+| Device | Voice | Chats | Dark mode |
+| :---: | :---: | :---: | :---: |
+| ![Device tab](docs/screenshots/device.png) | ![Voice tab](docs/screenshots/voice.png) | ![Chats tab](docs/screenshots/chats.png) | ![Settings in dark mode](docs/screenshots/dark-mode.png) |
 
-## Build locally on Windows
+## Tested on
 
-Requirements: a JDK, Android SDK Platform 36, Android SDK Build Tools 36.1.0, Git Bash, and `rg` (ripgrep).
+| Device | Android | Verified |
+| --- | --- | --- |
+| MuMuPlayer | Android 15 (API 35) | Signed Gradle APK install and UI checks for Compose screens. |
+| Infinix Note 30 (X6833B) | Android 14 | An early Sapa TWS build installed and launched. The current PingVox build and Bluetooth playback have not been verified on this phone. |
 
-From the project directory, run:
+## Get started
 
-```bash
-bash build.sh
-```
+1. Install `PingVox.apk` from GitHub Releases. If you still use an older VoiceNotify installation, disable its notification access to avoid duplicate announcements.
+2. In **Device**, grant notification access and choose an audio output. For Bluetooth earbuds, enable **Media audio** in Android settings.
+3. Tap **Test voice** in the header. This sample can play through the current speaker. In **Voice**, choose an offline voice or edit the announcement templates for either WhatsApp edition. Change the interface language in **Settings**.
+4. In **Chats**, exclude conversations you do not want read aloud. WhatsApp notifications still arrive as usual.
 
-The script runs the Java tests and builds `dist/PingVox.apk` using the existing release identity. On the maintainer’s Windows PC, it uses the keystore outside the project under `%LOCALAPPDATA%\PingVox\signing`, with the password protected for the current Windows user by DPAPI. For a separately provisioned signer, supply `PINGVOX_SIGNING_KEY`, `PINGVOX_SIGNING_ALIAS`, `PINGVOX_SIGNING_STOREPASS`, and `PINGVOX_SIGNING_KEYPASS` through a secure environment. The build rejects a certificate that does not match the published APK. Never commit the signing key or passwords; keep an encrypted recovery backup outside the project.
+Open **Update** beside **About** to read release notes. Starting with v0.0.6, newer APKs can be downloaded in the app; Android may ask for permission or confirmation to install them.
 
-## Build a Google Play App Bundle
+## Limitations and privacy
 
-Set `PINGVOX_UPLOAD_KEY` to the path to your private upload keystore (alias `pingvox-upload`) and `PINGVOX_UPLOAD_PASSWORD` in your local environment. Keep both outside Git. Run `bash build-aab.sh` to build, sign, and validate `dist/PingVox-Play.aab`. Upload the bundle to the Internal testing track in Play Console.
+- Only previews included in Android notifications can be read. Incoming-call support depends on what the app or Android dialer reports.
+- The picker lists chat names previously seen in eligible notifications, not the full WhatsApp roster. Clearing detected names keeps existing exclusions.
+- PingVox needs an installed offline voice and does not translate messages. Physical TWS disconnect behavior and end-to-end self-update are not yet verified. See [Testing](docs/TESTING.md).
+- Message bodies are not stored or uploaded. Detected chat names and exclusions stay on the device. Internet access is for checking and downloading GitHub updates. The sample contact picker does not require full contact access.
+
+Developed by [Kevin Moy](https://github.com/kevinmooy). Not affiliated with WhatsApp or Meta.
+
+[Architecture](docs/ARCHITECTURE.md) · [Building and contributor checks](docs/BUILDING.md)
