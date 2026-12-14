@@ -12,6 +12,27 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Ketuk token untuk menyisipkan teks. Kosongkan kolom untuk memakai kalimat bawaan.": return text(lang,id,"Tap a token to insert it. Clear a field to restore its default.","Ketik token untuk menyisipkannya. Kosongkan medan untuk memulihkan lalai.","点按占位符即可插入。清空字段可恢复默认内容。");
+            case "Template maksimal 240 karakter.": return text(lang,id,"Templates can contain up to 240 characters.","Templat boleh mengandungi sehingga 240 aksara.","模板最多可包含 240 个字符。");
+            case "Bacakan notifikasi": return text(lang,id,"Announce notifications","Baca pemberitahuan","播报通知");
+            case "Kosongkan untuk memakai kalimat bawaan. Grup tanpa template memakai template pesan biasa.": return text(lang,id,"Leave blank to use the default. Groups without a template use the direct-message template.","Biarkan kosong untuk ayat lalai. Kumpulan tanpa templat menggunakan templat mesej peribadi.","留空使用默认播报。未设置群组模板时使用私聊模板。");
+            case "Pesan pribadi": return text(lang,id,"Direct message","Mesej peribadi","私聊消息");
+            case "Pesan grup": return text(lang,id,"Group message","Mesej kumpulan","群组消息");
+            case "Panggilan masuk": return text(lang,id,"Incoming call","Panggilan masuk","来电");
+            case "Placeholder:": return text(lang,id,"Placeholders:","Pemegang tempat:","占位符：");
+            case "Pilih semua": return text(lang,id,"Select all","Pilih semua","全选");
+            case "Hapus semua pilihan": return text(lang,id,"Deselect all","Nyahpilih semua","取消全选");
+            case "Hapus": return text(lang,id,"Clear","Padam","清除");
+            case "Hapus nama chat yang terdeteksi dari perangkat ini? Daftar pengecualian tetap tersimpan.": return text(lang,id,"Clear detected chat names from this device? Your exclusions will be kept.","Padam nama sembang yang dikesan daripada peranti ini? Pengecualian akan dikekalkan.","清除设备上检测到的聊天名称？排除列表将保留。");
+            case "Unduh & Instal": return text(lang,id,"Download & install","Muat turun & pasang","下载并安装");
+            case "Update sedang diproses…": return text(lang,id,"Update in progress…","Kemas kini sedang diproses…","正在更新…");
+            case "Izin instalasi update": return text(lang,id,"Update installation permission","Kebenaran pemasangan kemas kini","更新安装权限");
+            case "Izinkan PingVox memasang aplikasi dari sumber ini agar Android dapat melanjutkan update.": return text(lang,id,"Allow installs from PingVox so Android can continue the update.","Benarkan pemasangan daripada PingVox supaya Android boleh meneruskan kemas kini.","请允许来自 PingVox 的安装，以便 Android 继续更新。");
+            case "Buka pengaturan": return text(lang,id,"Open settings","Buka tetapan","打开设置");
+            case "Mengunduh dan memeriksa update…": return text(lang,id,"Downloading and verifying update…","Memuat turun dan mengesahkan kemas kini…","正在下载并验证更新…");
+            case "Konfirmasi instalasi Android": return text(lang,id,"Confirm installation in Android","Sahkan pemasangan dalam Android","请在 Android 中确认安装");
+            case "Android tidak dapat memasang update.": return text(lang,id,"Android could not install the update.","Android tidak dapat memasang kemas kini.","Android 无法安装更新。");
+            case "Update gagal diunduh atau diverifikasi.": return text(lang,id,"Could not download or verify the update.","Gagal memuat turun atau mengesahkan kemas kini.","无法下载或验证更新。");
             case "Pengaturan": return text(lang,id,"Settings","Tetapan","设置");
             case "Pembacaan otomatis": return text(lang,id,"Automatic announcements","Bacaan automatik","自动播报");
             case "Bacakan hanya saat layar mati": return text(lang,id,"Announce only when the screen is off","Baca hanya apabila skrin dimatikan","仅在屏幕关闭时播报");
@@ -59,10 +80,10 @@ final class InterfaceText {
             case "Dikembangkan oleh": return text(lang,id,"Developed by","Dibangunkan oleh","开发者：");
             case "Isi chat tidak disimpan": return text(lang,id,"Message content is not stored","Kandungan mesej tidak disimpan","不保存消息内容");
             case "Penjelasan privasi": return text(lang,
-                "PingVox membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. Internet hanya digunakan untuk mengecek rilis di GitHub. Isi notifikasi dan nama chat tidak dikirim.",
-                "PingVox reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. Internet access is used only to check GitHub releases. Notification contents and chat names are not sent.",
-                "PingVox membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. Internet hanya digunakan untuk menyemak keluaran di GitHub. Kandungan pemberitahuan dan nama sembang tidak dihantar.",
-                "PingVox 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。网络仅用于检查 GitHub 发行版本，不会发送通知内容或聊天名称。");
+                "PingVox membaca pratinjau dari notifikasi WhatsApp dan memprosesnya untuk suara offline. Isi pesan dan riwayat chat tidak disimpan. Nama chat yang terdeteksi dan daftar pengecualian disimpan hanya di HP; riwayat nama bisa dihapus di tab Chat. Internet hanya digunakan untuk mengecek dan mengunduh update dari GitHub. Isi notifikasi dan nama chat tidak dikirim.",
+                "PingVox reads WhatsApp notification previews and processes them for offline speech. It does not store message contents or chat history. Detected chat names and exclusions stay on this device; clear saved names in the Chats tab. Internet access is used only to check and download updates from GitHub. Notification contents and chat names are not sent.",
+                "PingVox membaca pratonton pemberitahuan WhatsApp untuk pertuturan luar talian. Kandungan mesej dan sejarah sembang tidak disimpan. Nama sembang yang dikesan dan pengecualian disimpan pada peranti ini; padam nama dalam tab Sembang. Internet hanya digunakan untuk menyemak dan memuat turun kemas kini daripada GitHub. Kandungan pemberitahuan dan nama sembang tidak dihantar.",
+                "PingVox 将 WhatsApp 通知预览用于离线语音播报，不保存消息内容或聊天记录。检测到的聊天名称和排除列表仅保存在本机，可在聊天标签页清除已保存的名称。网络仅用于检查及下载 GitHub 更新，不会发送通知内容或聊天名称。");
             case "Tidak berafiliasi dengan WhatsApp atau Meta.": return text(lang,id,"Not affiliated with WhatsApp or Meta.","Tidak bergabung dengan WhatsApp atau Meta.","与 WhatsApp 或 Meta 无关联。");
             case "Perangkat": return text(lang,id,"Device","Peranti","设备");
             case "Chat": return text(lang,id,"Chats","Sembang","聊天");

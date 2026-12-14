@@ -21,6 +21,10 @@ public final class MainActivity extends Activity {
     private GitHubUpdate latestRelease;
     private boolean checkingUpdate, manualUpdate;
     private long lastUpdateCheck=-1;
+    static MainActivity resumedUpdateActivity;
+    private static boolean installingUpdate;
+    private static final int INSTALL_PERMISSION=41;
+    private GitHubUpdate permissionRelease;
     private final ScrollView[] contents=new ScrollView[4];
     private final LinearLayout[] sections=new LinearLayout[4];
     private final Button[] tabButtons=new Button[4];
@@ -37,10 +41,12 @@ public final class MainActivity extends Activity {
     private TextView spokenDemo, demoSource;
     private Button[] demoModes;
     private LinearLayout demoMessageFields, demoEditor;
-    private EditText excluded;
-    private LinearLayout phraseEditor, chatEditor;
-    private EditText sender, message, messageTemplate, callTemplate, businessMessage, businessCall;
-    private Switch businessEditor, businessPreview;
+    private EditText sender, message;
+    private final EditText[][] templates=new EditText[2][3];
+    private final LinearLayout[] sourcePanels=new LinearLayout[2];
+    private final Button[] sourceButtons=new Button[2];
+    private int sourceIndex;
+    private Switch businessPreview;
     private SharedPreferences prefs;
     private TextToSpeech preview;
     private boolean initialized, destroyed;
@@ -84,7 +90,7 @@ public final class MainActivity extends Activity {
             contents[i]=scroll; content.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
             LinearLayout section=column(); section.setPadding(0,dp(8),0,dp(20));
             scroll.addView(section); sections[i]=section;
-            TextView subtitle=label(section,"Notifikasi suara untuk WhatsApp",16);
+            TextView subtitle=label(section,"Notifikasi suara untuk WhatsApp",13);
             subtitle.setTypeface(boldFont);
             subtitle.setGravity(android.view.Gravity.CENTER);
             subtitle.setPadding(dp(4),dp(4),dp(4),dp(4));
@@ -96,25 +102,24 @@ public final class MainActivity extends Activity {
         for (LinearLayout panel : sections) buildFooter(panel);
         fab=action(t("Tes suara"), () -> showTest(null));
         primary(fab, PLAY);
+        fab.setTextSize(12); fab.setPadding(dp(10),dp(4),dp(10),dp(4));
+        fab.setCompoundDrawablesRelative(new UiIcon(PLAY,theme.ON_ACTION,dp(16)),null,null,null);
+        fab.setCompoundDrawablePadding(dp(4));
         LinearLayout.LayoutParams testAction=new LinearLayout.LayoutParams(-2,-2); testAction.setMarginStart(dp(8));
         brandRow.addView(fab,testAction);
         frame.setOnApplyWindowInsetsListener((v,insets)-> {
             int mask=android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout();
             android.graphics.Insets bars=insets.getInsets(mask), keyboard=insets.getInsets(android.view.WindowInsets.Type.ime());
             frame.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,keyboard.bottom));
-            fab.setVisibility(sheet == null && !insets.isVisible(android.view.WindowInsets.Type.ime()) ? android.view.View.VISIBLE : android.view.View.GONE);
             return insets;
         });
         setContentView(frame);
         if (state != null) {
-            messageTemplate.setText(state.getString("messageDraft",text(messageTemplate)));
-            callTemplate.setText(state.getString("callDraft",text(callTemplate)));
-            businessMessage.setText(state.getString("businessMessageDraft",text(businessMessage)));
-            businessCall.setText(state.getString("businessCallDraft",text(businessCall)));
-            businessEditor.setChecked(state.getBoolean("businessEditor"));
-            excluded.setText(state.getString("chatDraft",text(excluded)));
-            phraseEditor.setVisibility(state.getBoolean("phrasesOpen") ? android.view.View.VISIBLE : android.view.View.GONE);
-            chatEditor.setVisibility(state.getBoolean("chatOpen") ? android.view.View.VISIBLE : android.view.View.GONE);
+            for(int i=0;i<2;i++) for(int j=0;j<3;j++) {
+                EditText entry=templates[i][j];
+                entry.setText(state.getString("template_"+i+"_"+j,text(entry)));
+            }
+            selectSource(state.getInt("sourceIndex",0));
             int[] positions=state.getIntArray("positions");
             if(positions!=null) System.arraycopy(positions,0,pendingScroll,0,Math.min(positions.length,pendingScroll.length));
         }
@@ -186,9 +191,46 @@ public final class MainActivity extends Activity {
             .setTitle(t(newer ? "Update tersedia" : "Update"))
             .setMessage(text).setNegativeButton(t("Tutup"),null)
             .setNeutralButton(t("Cek lagi"),(d,w)->checkUpdate(true));
-        if(newer) details.setPositiveButton(t("Unduh dari GitHub"),(d,w)->openProfile(release.url));
+        if(newer) details.setPositiveButton(t("Unduh & Instal"),(d,w)->startUpdate(release));
         details.show();
     }
+    private void startUpdate(GitHubUpdate release) {
+        if(installingUpdate) { toast("Update sedang diproses…"); return; }
+        if(!getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this).setTitle(t("Izin instalasi update"))
+                .setMessage(t("Izinkan PingVox memasang aplikasi dari sumber ini agar Android dapat melanjutkan update."))
+                .setNegativeButton(t("Tutup"),null)
+                .setPositiveButton(t("Buka pengaturan"),(d,w)->{
+                    permissionRelease=release;
+                    try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:"+getPackageName())),INSTALL_PERMISSION); }
+                    catch(ActivityNotFoundException ignored) { permissionRelease=null; toast("Android tidak dapat memasang update."); }
+                }).show();
+            return;
+        }
+        installingUpdate=true;
+        toast("Mengunduh dan memeriksa update…");
+        Context context=getApplicationContext();
+        new Thread(()->{
+            try { UpdateInstaller.install(context,release); }
+            catch(Exception ignored) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+                    installingUpdate=false;
+                    Toast.makeText(context,InterfaceText.label(context.getSharedPreferences("prefs",0).getString("language","en"),
+                        "Update gagal diunduh atau diverifikasi."),Toast.LENGTH_LONG).show();
+                });
+            }
+        },"PingVox-install").start();
+    }
+    void continueUpdateConfirmation() {
+        Intent confirmation=UpdateInstallResult.confirmation;
+        if(confirmation==null) return;
+        try { startActivity(confirmation); UpdateInstallResult.confirmation=null; }
+        catch(ActivityNotFoundException | SecurityException ignored) {
+            UpdateInstallResult.confirmation=null; updateInstallFinished(); toast("Android tidak dapat memasang update.");
+        }
+    }
+    static void updateInstallFinished() { installingUpdate=false; }
     private void checkUpdate(boolean manual) {
         long now=android.os.SystemClock.elapsedRealtime();
         if(manual) { manualUpdate=true; toast("Mengecek update…"); }
@@ -237,6 +279,16 @@ public final class MainActivity extends Activity {
             .setPositiveButton(t("Tutup"),null).show();
     }
     private void settingsPanel(LinearLayout section) {
+        LinearLayout locale=card(section,"Bahasa aplikasi");
+        setting(locale,"Bahasa aplikasi",InterfaceText.NAMES[InterfaceText.index(lang())],LANGUAGE, () -> new AlertDialog.Builder(this).setTitle(t("Bahasa aplikasi"))
+            .setSingleChoiceItems(InterfaceText.NAMES, InterfaceText.index(lang()), (dialog,i) -> {
+                dialog.dismiss();
+                if (!lang().equals(InterfaceText.CODES[i])) {
+                    prefs.edit().putString("language",InterfaceText.CODES[i]).apply();
+                    recreate();
+                }
+            }).show());
+
         LinearLayout appearance=card(section,"Tampilan");
         Switch mode=toggle(appearance,"Mode gelap",darkMode);
         mode.setOnCheckedChangeListener((control,checked)->{
@@ -287,14 +339,6 @@ public final class MainActivity extends Activity {
     private void openNotificationSettings() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
     private void voicePanel(LinearLayout section) {
         LinearLayout page=card(section,"Atur suara dan kalimat");
-        setting(page,"Bahasa aplikasi",InterfaceText.NAMES[InterfaceText.index(lang())],LANGUAGE, () -> new AlertDialog.Builder(this).setTitle(t("Bahasa aplikasi"))
-            .setSingleChoiceItems(InterfaceText.NAMES, InterfaceText.index(lang()), (dialog,i) -> {
-                dialog.dismiss();
-                if (!lang().equals(InterfaceText.CODES[i])) {
-                    prefs.edit().putString("language",InterfaceText.CODES[i]).apply();
-                    recreate();
-                }
-            }).show());
         setting(page,"Bahasa suara",InterfaceText.NAMES[InterfaceText.index(voiceLang())],WAVE, () ->
             new AlertDialog.Builder(this).setTitle(t("Bahasa suara"))
                 .setSingleChoiceItems(InterfaceText.NAMES, InterfaceText.index(voiceLang()), (d,i)-> {
@@ -307,55 +351,94 @@ public final class MainActivity extends Activity {
         voiceStatus = label(page,"Menyiapkan Text-to-Speech…",16);
         setting(page,"Pilih suara",null,HEADPHONES,this::chooseVoice);
         LinearLayout sources=card(section,"Sumber notifikasi");
-        Switch personal = toggle(sources,"WhatsApp",prefs.getBoolean("whatsAppEnabled",true));
-        personal.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean("whatsAppEnabled",on).apply());
-        Switch business = toggle(sources,"WhatsApp Business",prefs.getBoolean("businessEnabled",true));
-        business.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean("businessEnabled",on).apply());
-        LinearLayout editor=disclosure(sources,"Edit kalimat");
-        phraseEditor=editor;
-        businessEditor=toggle(editor,"Edit kalimat WhatsApp Business",false);
-        label(editor,"Pakai {nama} untuk nama dan {pesan} untuk isi pesan. Kosongkan untuk kalimat bawaan.",15);
-        LinearLayout regular=column(), work=column(); editor.addView(regular); editor.addView(work);
-        String msgHint=Rules.localized(voiceLang(),"","{name}","{message}",false);
-        String callHint=Rules.localized(voiceLang(),"","{name}",null,true);
-        messageTemplate=field(regular,msgHint,prefs.getString(Rules.templateKey(false,false),""),240);
-        callTemplate=field(regular,callHint,prefs.getString(Rules.templateKey(false,true),""),240);
-        businessMessage=field(work,msgHint,prefs.getString(Rules.templateKey(true,false),""),240);
-        businessCall=field(work,callHint,prefs.getString(Rules.templateKey(true,true),""),240);
-        work.setVisibility(android.view.View.GONE);
-        businessEditor.setOnCheckedChangeListener((v,on)-> {
-            regular.setVisibility(on ? android.view.View.GONE : android.view.View.VISIBLE);
-            work.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
-        });
-        button(editor,"Simpan kalimat", () -> {
-            boolean useBusiness=businessEditor.isChecked();
-            prefs.edit().putString(Rules.templateKey(useBusiness,false),text(useBusiness ? businessMessage : messageTemplate))
-                .putString(Rules.templateKey(useBusiness,true),text(useBusiness ? businessCall : callTemplate)).apply();
-            toast("Kalimat disimpan.");
-        });
+        LinearLayout selector=new LinearLayout(this);
+        selector.setBaselineAligned(false);
+        selector.setPadding(dp(4),dp(4),dp(4),dp(4));
+        selector.setBackground(surface(theme.FIELD,18,theme.BORDER));
+        sources.addView(selector);
+        String[] names={"WhatsApp","WhatsApp Business"};
+        for(int i=0;i<2;i++) {
+            final int index=i;
+            boolean work=i==1;
+            Button control=action(names[i],()->selectSource(index));
+            control.setTextSize(13); control.setPadding(dp(4),dp(6),dp(4),dp(6));
+            selector.addView(control,new LinearLayout.LayoutParams(0,-2,1));
+            sourceButtons[i]=control;
+            LinearLayout panel=column(); sources.addView(panel); sourcePanels[i]=panel;
+            String enabled=work ? "businessEnabled" : "whatsAppEnabled";
+            toggle(panel,"Bacakan notifikasi",prefs.getBoolean(enabled,true))
+                .setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(enabled,on).apply());
+            label(panel,"Ketuk token untuk menyisipkan teks. Kosongkan kolom untuk memakai kalimat bawaan.",13);
+            String[] labels={"Pesan pribadi","Pesan grup","Panggilan masuk"};
+            String[][] tokens={{"{name}","{message}"},{"{name}","{message}","{group name}"},{"{name}"}};
+            for(int j=0;j<3;j++) {
+                String initial=prefs.getString(templateKey(work,j),"");
+                EditText entry=field(panel,labels[j],initial.isBlank() ? Rules.defaultTemplate(voiceLang(),j) : initial,240);
+                templates[i][j]=entry;
+                tokenButtons(panel,entry,tokens[j]);
+            }
+            button(panel,"Simpan kalimat",()->{
+                SharedPreferences.Editor edit=prefs.edit();
+                for(int j=0;j<3;j++) {
+                    EditText entry=templates[index][j];
+                    String value=text(entry);
+                    if(value.isBlank() || value.equals(Rules.defaultTemplate(voiceLang(),j))) {
+                        edit.remove(templateKey(work,j)); entry.setText(Rules.defaultTemplate(voiceLang(),j));
+                    } else edit.putString(templateKey(work,j),value);
+                }
+                edit.apply(); toast("Kalimat disimpan.");
+            });
+        }
+        selectSource(0);
+    }
+    private void tokenButtons(LinearLayout panel,EditText entry,String[] tokens) {
+        LinearLayout row=new LinearLayout(this);
+        row.setBaselineAligned(false);
+        row.setPadding(0,dp(4),0,dp(8));
+        for(String token:tokens) {
+            Button chip=action(token,()->{
+                int start=entry.getSelectionStart(),end=entry.getSelectionEnd();
+                String before=text(entry);
+                String inserted=Rules.insertTemplateToken(before,start,end,token);
+                if(inserted.length()>240) { toast("Template maksimal 240 karakter."); return; }
+                int cursor=(start<0 || end<0 ? before.length() : Math.min(start,end))+token.length();
+                entry.requestFocus();
+                entry.setText(inserted); entry.setSelection(cursor);
+            });
+            chip.setTextSize(12); chip.setMaxLines(2); chip.setMinimumWidth(dp(48));
+            chip.setPadding(dp(3),dp(4),dp(3),dp(4));
+            chip.setBackground(ripple(theme.FIELD,16,theme.FIELD_BORDER));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            lp.setMarginEnd(dp(4)); row.addView(chip,lp);
+        }
+        panel.addView(row);
+    }
+    private String templateKey(boolean business,int kind) {
+        return kind==1 ? Rules.groupTemplateKey(business) : Rules.templateKey(business,kind==2);
+    }
+    private void selectSource(int index) {
+        sourceIndex=index==1 ? 1 : 0;
+        for(int i=0;i<2;i++) {
+            boolean selected=i==sourceIndex;
+            sourcePanels[i].setVisibility(selected ? android.view.View.VISIBLE : android.view.View.GONE);
+            sourceButtons[i].setSelected(selected);
+            sourceButtons[i].setBackground(ripple(selected ? theme.ACCENT : theme.FIELD,14,selected ? theme.BORDER : theme.FIELD));
+        }
     }
     private void chatPanel(LinearLayout section) {
         LinearLayout page=card(section,"Jangan bacakan chat");
-        chatCount = label(page,"",24);
-        chatCount.setAccessibilityHeading(false);
+        chatCount=label(page,"",16);
         label(page,"Daftar berisi nama dari notifikasi WhatsApp dan WhatsApp Business, bukan seluruh daftar chat.",15);
-        setting(page,"Pilih chat WhatsApp",null,CHAT, () -> chooseChats(excluded));
-        LinearLayout manual = disclosure(page,"Edit daftar manual");
-        chatEditor = manual;
-        label(page,"Tulis satu nama grup atau chat per baris, sesuai nama yang tampil di notifikasi. Ini hanya membisukan suara PingVox; notifikasi WhatsApp tetap masuk.",15);
-        excluded = field(manual,"Contoh: Grup Kantor",prefs.getString("excludedChats",""),8000);
-        excluded.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        excluded.setMinLines(3);
-        button(manual,"Simpan daftar pengecualian", () -> {
-            prefs.edit().putString("excludedChats",text(excluded)).apply();
-            refresh(); toast("Daftar pengecualian disimpan.");
-        });
+        setting(page,"Pilih chat WhatsApp",null,CHAT,this::chooseChats);
         LinearLayout privacy=card(section,"Privasi");
         label(privacy,"Isi chat tidak disimpan",15);
-        setting(privacy,"Hapus riwayat nama chat",null,SHIELD, () -> {
-            prefs.edit().remove("recentChats").apply();
-            toast("Riwayat nama chat dihapus.");
-        });
+        setting(privacy,"Hapus riwayat nama chat",null,SHIELD,()->new AlertDialog.Builder(this)
+            .setTitle(t("Hapus riwayat nama chat"))
+            .setMessage(t("Hapus nama chat yang terdeteksi dari perangkat ini? Daftar pengecualian tetap tersimpan."))
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(t("Hapus"),(d,w)->{
+                prefs.edit().remove("recentChats").apply(); toast("Riwayat nama chat dihapus.");
+            }).show());
     }
     private void switchPanel(int index) {
         activePanel=index;
@@ -469,7 +552,7 @@ public final class MainActivity extends Activity {
     private void stopDemo() { if(preview!=null) preview.stop(); }
     private String demoScript(boolean call) {
         boolean business=businessPreview.isChecked();
-        return VoiceDemo.script(voiceLang(),text(business ? (call ? businessCall : businessMessage) : (call ? callTemplate : messageTemplate)),text(sender),text(message),sampleMessage(),call);
+        return VoiceDemo.script(voiceLang(),text(templates[business ? 1 : 0][call ? 2 : 0]),text(sender),text(message),sampleMessage(),call);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
@@ -477,12 +560,8 @@ public final class MainActivity extends Activity {
         int[] positions=new int[contents.length];
         for(int i=0;i<positions.length;i++) positions[i]=pendingScroll[i]>=0 ? pendingScroll[i] : contents[i].getScrollY();
         state.putIntArray("positions",positions);
-        state.putString("messageDraft",text(messageTemplate)); state.putString("callDraft",text(callTemplate));
-        state.putString("businessMessageDraft",text(businessMessage)); state.putString("businessCallDraft",text(businessCall));
-        state.putBoolean("businessEditor",businessEditor.isChecked());
-        state.putString("chatDraft",text(excluded));
-        state.putBoolean("phrasesOpen",phraseEditor.getVisibility()==android.view.View.VISIBLE);
-        state.putBoolean("chatOpen",chatEditor.getVisibility()==android.view.View.VISIBLE);
+        for(int i=0;i<2;i++) for(int j=0;j<3;j++) state.putString("template_"+i+"_"+j,text(templates[i][j]));
+        state.putInt("sourceIndex",sourceIndex);
         if(sheet!=null) {
             state.putBoolean("callDemo",callDemo);
             state.putBoolean("demoEditor",demoEditor.getVisibility()==android.view.View.VISIBLE);
@@ -523,25 +602,43 @@ public final class MainActivity extends Activity {
         root.addView(c,lp);
         if(title!=null) label(c,title,21); return c;
     }
-    private void chooseChats(EditText field) {
+    private void chooseChats() {
+        String exclusions=prefs.getString("excludedChats","");
         java.util.LinkedHashSet<String> choices = new java.util.LinkedHashSet<>();
-        for (String saved : new String[]{prefs.getString("recentChats",""),text(field)})
+        for (String saved : new String[]{prefs.getString("recentChats",""),exclusions})
             for (String name : saved.split("\\R")) if (!name.isBlank() && !Rules.excluded(String.join("\n",choices),name)) choices.add(name.trim());
         if (choices.isEmpty()) { toast("Belum ada chat. Tunggu notifikasi WhatsApp masuk."); return; }
         String[] names = choices.toArray(new String[0]);
         java.util.Arrays.sort(names,String.CASE_INSENSITIVE_ORDER);
         boolean[] selected = new boolean[names.length];
-        for (int i=0;i<names.length;i++) selected[i] = Rules.excluded(text(field),names[i]);
-        new AlertDialog.Builder(this).setTitle(t("Pilih chat WhatsApp"))
+        for (int i=0;i<names.length;i++) selected[i] = Rules.excluded(exclusions,names[i]);
+        AlertDialog picker=new AlertDialog.Builder(this).setTitle(t("Pilih chat WhatsApp"))
             .setMultiChoiceItems(names,selected,(dialog,i,on)-> selected[i] = on)
             .setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton(t("Pilih semua"),null)
             .setPositiveButton(t("Simpan daftar pengecualian"),(dialog,which)-> {
                 java.util.ArrayList<String> result = new java.util.ArrayList<>();
                 for (int i=0;i<names.length;i++) if (selected[i]) result.add(names[i]);
                 String list = String.join("\n",result);
-                field.setText(list); prefs.edit().putString("excludedChats",list).apply(); refresh();
+                prefs.edit().putString("excludedChats",list).apply(); refresh();
                 toast("Daftar pengecualian disimpan.");
             }).show();
+        Button all=picker.getButton(AlertDialog.BUTTON_NEUTRAL);
+        Runnable update=()->all.setText(t(allSelected(selected) ? "Hapus semua pilihan" : "Pilih semua"));
+        all.setOnClickListener(v->{
+            boolean checked=!allSelected(selected);
+            Arrays.fill(selected,checked);
+            for(int i=0;i<selected.length;i++) picker.getListView().setItemChecked(i,checked);
+            update.run();
+        });
+        picker.getListView().setOnItemClickListener((list,row,i,id)->{
+            selected[i]=picker.getListView().isItemChecked(i); update.run();
+        });
+        update.run();
+    }
+    private boolean allSelected(boolean[] selected) {
+        for(boolean checked:selected) if(!checked) return false;
+        return true;
     }
     private String voiceLang() { return prefs.getString("voiceLanguage", "en"); }
     private String lang() { return prefs.getString("language", "en"); }
@@ -632,7 +729,13 @@ public final class MainActivity extends Activity {
         b.setBackground(ripple(theme.ACCENT,14,theme.BORDER));
         b.setOnClickListener(v -> action.run()); return b;
     }
-    @Override protected void onResume() { super.onResume(); refresh(); checkUpdate(false); }
+    @Override protected void onResume() {
+        super.onResume(); resumedUpdateActivity=this; refresh(); checkUpdate(false); continueUpdateConfirmation();
+    }
+    @Override protected void onPause() {
+        if(resumedUpdateActivity==this) resumedUpdateActivity=null;
+        super.onPause();
+    }
     @Override protected void onStop() { if (preview != null) preview.stop(); super.onStop(); }
     @Override protected void onDestroy() { destroyed = true; if (sheet != null) sheet.dismiss(); if (preview != null) preview.shutdown(); super.onDestroy(); }
     private void refresh() {
@@ -690,6 +793,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==INSTALL_PERMISSION) {
+            GitHubUpdate release=permissionRelease; permissionRelease=null;
+            if(release!=null && getPackageManager().canRequestPackageInstalls()) startUpdate(release);
+            return;
+        }
         if (sheet == null || request != CONTACT || result != RESULT_OK || data == null || data.getData() == null) return;
         try (Cursor c = getContentResolver().query(data.getData(),new String[]{ContactsContract.Contacts.DISPLAY_NAME},null,null,null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) { sender.setText(c.getString(0)); return; }

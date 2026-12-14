@@ -10,8 +10,10 @@ import org.json.*;
 final class GitHubUpdate {
     private static final String API="https://api.github.com/repos/kevinmooy/pingvox/releases/latest";
     private static final String BASE="https://github.com/kevinmooy/pingvox/releases/download/";
-    final String tag, url, notes;
-    private GitHubUpdate(String tag,String url,String notes) { this.tag=tag; this.url=url; this.notes=notes; }
+    final String tag, url, notes, digest;
+    private GitHubUpdate(String tag,String url,String notes,String digest) {
+        this.tag=tag; this.url=url; this.notes=notes; this.digest=digest;
+    }
 
     static GitHubUpdate fetch() throws IOException, JSONException {
         HttpsURLConnection http=(HttpsURLConnection)new URL(API).openConnection();
@@ -33,7 +35,7 @@ final class GitHubUpdate {
             for(int i=0;i<assets.length();i++) {
                 JSONObject asset=assets.getJSONObject(i);
                 if("PingVox.apk".equals(asset.optString("name")) && "uploaded".equals(asset.optString("state"))
-                    && url.equals(asset.optString("browser_download_url"))) return new GitHubUpdate(tag,url,AppUpdate.notes(release.isNull("body") ? null : release.optString("body")));
+                    && url.equals(asset.optString("browser_download_url"))) return new GitHubUpdate(tag,url,AppUpdate.notes(release.isNull("body") ? null : release.optString("body")),asset.optString("digest"));
             }
             throw new IOException("Missing release APK");
         } finally { http.disconnect(); }

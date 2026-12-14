@@ -160,18 +160,25 @@ public final class Reader extends NotificationListenerService {
             } else if (wa && Rules.messageNotification(Notification.CATEGORY_MESSAGE.equals(n.category), x.containsKey(Notification.EXTRA_MESSAGES))) {
                 String group = str(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
                 String title = str(x.getCharSequence(Notification.EXTRA_TITLE));
+                boolean groupChat=group!=null && !group.isBlank() && x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION,false);
+                String groupTemplate=groupChat ? prefs.getString(Rules.groupTemplateKey(business),"") : "";
+                if(groupChat && groupTemplate.isBlank()) groupTemplate=Rules.defaultTemplate(prefs.getString("voiceLanguage","en"),1);
                 String exclusions = prefs.getString("excludedChats", "");
                 if (Rules.excluded(exclusions, group, title, Rules.chatName(group,title))) return;
                 android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
                 List<Notification.MessagingStyle.Message> messages = raw == null ? Collections.emptyList()
                     : Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
                 if (messages.isEmpty()) {
-                    spoken = Rules.localized(prefs.getString("voiceLanguage", "en"), prefs.getString(Rules.templateKey(business,false), ""), str(x.getCharSequence(Notification.EXTRA_TITLE)),str(x.getCharSequence(Notification.EXTRA_TEXT)), false);
+                    String lang=prefs.getString("voiceLanguage","en"), body=str(x.getCharSequence(Notification.EXTRA_TEXT));
+                    spoken=groupTemplate.isBlank() ? Rules.localized(lang,prefs.getString(Rules.templateKey(business,false),""),title,body,false)
+                        : Rules.localizedGroup(lang,groupTemplate,title,body,group);
                     marker += ":plain:" + n.when;
                 } else {
                     Notification.MessagingStyle.Message last = messages.get(messages.size()-1);
                     if (last.getSenderPerson() == null || now - last.getTimestamp() > 30000) return;
-                    spoken = Rules.localized(prefs.getString("voiceLanguage", "en"), prefs.getString(Rules.templateKey(business,false), ""), str(last.getSenderPerson().getName()),str(last.getText()), false);
+                    String lang=prefs.getString("voiceLanguage","en"), sender=str(last.getSenderPerson().getName()), body=str(last.getText());
+                    spoken=groupTemplate.isBlank() ? Rules.localized(lang,prefs.getString(Rules.templateKey(business,false),""),sender,body,false)
+                        : Rules.localizedGroup(lang,groupTemplate,sender,body,group);
                     marker += ":msg:" + last.getTimestamp();
                 }
             } else return;

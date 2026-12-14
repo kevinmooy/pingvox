@@ -16,7 +16,7 @@ PingVox uses the application ID `app.pingvox`. Android installs it separately fr
 
 Developed by Kevin Moy (`kevinmooy`). The in-app **About** dialog shows the version and privacy details. PingVox is not affiliated with WhatsApp or Meta.
 
-PingVox only stores observed chat names locally for the exclusion picker. You can clear those names in the app. It does not store or upload message contents or use Android Accessibility. The **Update** button checks GitHub’s public release metadata without sending notifications, contacts, or settings. A red dot indicates a newer stable APK. Downloads open on GitHub; installation is manual. Contact selection for voice tests uses Android's contact picker and does not require permission to read your entire contact list.
+PingVox only stores observed chat names locally for the exclusion picker. You can clear those names in the app. It does not store or upload message contents or use Android Accessibility. The **Update** button checks GitHub’s public release metadata without sending notifications, contacts, or settings. A red dot indicates a newer stable APK. Tap **Download & install** to fetch and verify the APK in the app. Android may require permission to install from PingVox or an installation confirmation. PingVox does not disable Android protections. Contact selection for voice tests uses Android's contact picker and does not require permission to read your entire contact list.
 
 ## Build locally on Windows
 

@@ -14,7 +14,13 @@ public final class AppUpdateTest {
         check(AppUpdate.notes(null).isEmpty());
         check(AppUpdate.notes(" \r\n- First\r\n- Second ").equals("- First\n- Second"));
         check(AppUpdate.notes("x".repeat(7000)).length()==6001);
-        System.out.println("12 update version and patch notes checks passed");
+        check(AppUpdate.trustedDownload("https://release-assets.githubusercontent.com/a"));
+        check(AppUpdate.trustedDownload("https://github.com/a"));
+        check(!AppUpdate.trustedDownload("https://release-assets.githubusercontent.com.example.com/a"));
+        check(!AppUpdate.trustedDownload("http://github.com/a"));
+        check(!AppUpdate.trustedDownload("https://user@github.com/a"));
+        check(!AppUpdate.trustedDownload("https://github.com:444/a"));
+        System.out.println("18 update policy checks passed");
     }
     private static void check(boolean ok) { if(!ok) throw new AssertionError(); }
 }

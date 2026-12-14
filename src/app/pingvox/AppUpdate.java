@@ -11,6 +11,17 @@ final class AppUpdate {
         return text.substring(0,end)+"…";
     }
 
+    static boolean trustedDownload(String raw) {
+        if(raw==null) return false;
+        try {
+            java.net.URI uri=java.net.URI.create(raw);
+            String host=uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getRawUserInfo()==null
+                && (uri.getPort()==-1 || uri.getPort()==443) && uri.getRawFragment()==null
+                && ("github.com".equalsIgnoreCase(host) || "release-assets.githubusercontent.com".equalsIgnoreCase(host));
+        } catch (IllegalArgumentException ignored) { return false; }
+    }
+
     static boolean newer(String installed, String tag) {
         if (installed==null || tag==null || !tag.startsWith("v")) return false;
         String pattern="(?:0|[1-9][0-9]{0,8})(?:\\.(?:0|[1-9][0-9]{0,8})){2}";

@@ -60,6 +60,16 @@ public class RulesTest {
         eq(true, Rules.announcementAllowed(false, true, true));
         eq(false, Rules.announcementAllowed(false, true, false));
         eq(false, Rules.announcementAllowed(false, false, false));
-        System.out.println("58 checks passed");
+        eq("Andi in Office: Hello", Rules.localizedGroup("en","{name} in {group name}: {message}","Andi","Hello","Office"));
+        eq("$1: Hello", Rules.localizedGroup("en","{group name}: {message}","Andi","Hello","$1"));
+        eq("groupMessageTemplate", Rules.groupTemplateKey(false));
+        eq("businessGroupMessageTemplate", Rules.groupTemplateKey(true));
+        eq("Pesan WhatsApp dari {name}. {message}", Rules.defaultTemplate("id",0));
+        eq(true, Rules.defaultTemplate("en",1).contains("{group name}"));
+        eq("Incoming call from {name}", Rules.defaultTemplate("en",2));
+        eq("Andi: Hello", Rules.insertTemplateToken(": Hello",0,0,"{name}").replace("{name}","Andi"));
+        eq("Hi {message}!", Rules.insertTemplateToken("Hi old!",3,6,"{message}"));
+        eq("Hi {name}", Rules.insertTemplateToken("Hi ",-1,-1,"{name}"));
+        System.out.println("68 checks passed");
     }
 }

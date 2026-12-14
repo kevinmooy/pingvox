@@ -34,6 +34,27 @@ final class Rules {
         String name = clean(sender, 90);
         return name.isEmpty() ? "Telepon masuk" : "Telepon masuk dari " + name;
     }
+    static String defaultTemplate(String lang,int kind) {
+        switch(lang) {
+            case "id": return kind==2 ? "Telepon masuk dari {name}" : kind==1
+                ? "Pesan di grup {group name} dari {name}. {message}" : "Pesan WhatsApp dari {name}. {message}";
+            case "ms": return kind==2 ? "Panggilan masuk daripada {name}" : kind==1
+                ? "Mesej dalam kumpulan {group name} daripada {name}. {message}" : "Mesej WhatsApp daripada {name}. {message}";
+            case "zh": return kind==2 ? "{name} 来电" : kind==1
+                ? "{name} 在群组 {group name} 发来消息。{message}" : "{name} 发来 WhatsApp 消息。{message}";
+            default: return kind==2 ? "Incoming call from {name}" : kind==1
+                ? "Message in {group name} from {name}. {message}" : "WhatsApp message from {name}. {message}";
+        }
+    }
+    static String insertTemplateToken(String value,int a,int b,String token) {
+        if(a<0 || b<0) a=b=value.length();
+        int start=Math.min(Math.min(a,b),value.length()), end=Math.min(Math.max(a,b),value.length());
+        return value.substring(0,start)+token+value.substring(end);
+    }
+    static String groupTemplateKey(boolean business) { return business ? "businessGroupMessageTemplate" : "groupMessageTemplate"; }
+    static String localizedGroup(String lang,String template,String sender,String body,String group) {
+        return format(template,sender,body,false,lang,group);
+    }
     static String templateKey(boolean business, boolean call) {
         return business ? (call ? "businessCallTemplate" : "businessMessageTemplate") : (call ? "callTemplate" : "messageTemplate");
     }
@@ -52,16 +73,19 @@ final class Rules {
         return format(template, sender, body, call, "id");
     }
     private static String format(String template, String sender, String body, boolean call, String lang) {
+        return format(template,sender,body,call,lang,null);
+    }
+    private static String format(String template, String sender, String body, boolean call, String lang,String group) {
         String pattern = clean(template, 240);
         String name = clean(sender, 90), content = clean(body, 360);
         if (!call && content.isEmpty()) return null;
         if (pattern.isEmpty()) return call ? call(name) : message(name, content);
-        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("\\{(nama|pesan|name|message)\\}").matcher(pattern);
+        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("\\{(nama|pesan|name|message|group name)\\}").matcher(pattern);
         StringBuilder result = new StringBuilder();
         while (tokens.find()) {
             boolean nameToken = "nama".equals(tokens.group(1)) || "name".equals(tokens.group(1));
             String unknown = "id".equals(lang) ? "tidak diketahui" : "ms".equals(lang) ? "tidak diketahui" : "zh".equals(lang) ? "未知" : "unknown";
-            String value = nameToken ? (name.isEmpty() ? unknown : name) : (call ? "" : content);
+            String value = "group name".equals(tokens.group(1)) ? (call ? "" : clean(group,240)) : nameToken ? (name.isEmpty() ? unknown : name) : (call ? "" : content);
             tokens.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(value));
         }
         return tokens.appendTail(result).toString().trim();
