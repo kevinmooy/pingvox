@@ -1,6 +1,6 @@
 # PingVox
 
-Hear WhatsApp notifications through your earbuds without taking your phone out. PingVox runs on Android 13+, works with WhatsApp and WhatsApp Business, and can announce supported incoming-call notifications.
+Hear WhatsApp notifications through your earbuds without taking your phone out. PingVox runs on Android 13+, works with WhatsApp and WhatsApp Business, and can announce supported incoming-call notifications. This is great for those who is riding a bike.
 
 [Download the latest APK](https://github.com/kevinmooy/pingvox/releases/latest) · [Website, screenshots, and FAQ](https://pingvox.kmooy.com/) · [Changelog](CHANGELOG.md)
 
