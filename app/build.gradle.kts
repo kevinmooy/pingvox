@@ -8,14 +8,21 @@ android {
     namespace = "app.pingvox"
     compileSdk = 36
     buildFeatures { compose = true }
-    buildTypes.named("debug") { applicationIdSuffix = ".dev" }
+    buildTypes {
+        named("debug") { applicationIdSuffix = ".dev" }
+        create("composePreview") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".compose"
+            matchingFallbacks += listOf("debug")
+        }
+    }
 
     defaultConfig {
         applicationId = "app.pingvox"
         minSdk = 33
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.0.6"
+        versionCode = 30
+        versionName = "0.0.7"
     }
 
     // Use the existing source tree until the build migration is verified.

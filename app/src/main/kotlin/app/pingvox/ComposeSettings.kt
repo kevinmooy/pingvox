@@ -69,6 +69,21 @@ object ComposeSettings {
                             activity.recreate()
                         }) { Switch(dark, onCheckedChange = null) }
                     }
+                    SettingsCard(label("Musik saat pengumuman"), palette, font) {
+                        val keys = listOf("Biarkan", "Redupkan musik", "Jeda musik")
+                        val values = listOf("unchanged", "duck", "pause")
+                        var index by remember { mutableStateOf(values.indexOf(Rules.musicMode(prefs.getString(Rules.MUSIC_POLICY, "unchanged"))).coerceAtLeast(0)) }
+                        DeviceAction(label("Volume media"), label(keys[index]), font) {
+                            AlertDialog.Builder(activity).setTitle(label("Musik saat pengumuman"))
+                                .setSingleChoiceItems(keys.map(::label).toTypedArray(), index) { dialog, selected ->
+                                    index = selected
+                                    prefs.edit().putString(Rules.MUSIC_POLICY, values[selected]).apply()
+                                    dialog.dismiss()
+                                }.setNegativeButton(label("Tutup"), null).show()
+                        }
+                        Text(label("Redup atau jeda bergantung pada pemutar. Volume media tetap."),
+                            color = Color(palette.MUTED), fontFamily = font)
+                    }
                     SettingsCard(label("Pembacaan otomatis"), palette, font) {
                         SettingsToggle(label("Bacakan hanya saat layar mati"), screenOff, Role.Checkbox, font, {
                             screenOff = it

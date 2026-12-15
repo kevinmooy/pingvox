@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 
 mkdir -p build/tests
 javac -encoding UTF-8 -d build/tests \
-  src/app/pingvox/{Rules,InterfaceText,UiTheme,VoiceDemo,AppUpdate}.java \
+  src/app/pingvox/{Rules,InterfaceText,UiTheme,VoiceDemo,AppUpdate,AnnouncementQueue}.java \
   tests/{Rules,UiTheme,AppUpdate}Test.java
 for suite in RulesTest UiThemeTest AppUpdateTest; do
   java -cp build/tests "app.pingvox.$suite"

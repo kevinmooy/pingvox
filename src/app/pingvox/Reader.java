@@ -31,11 +31,15 @@ public final class Reader extends NotificationListenerService {
     private static final AudioAttributes MEDIA = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     private final LinkedHashMap<String,Long> seen = new LinkedHashMap<>();
     private AudioManager audio;
+    private AnnouncementAudio announcementAudio;
     private PowerManager power;
     private TextToSpeech tts;
     private boolean ready;
     private boolean alive;
     private String activeSpeech;
+    private boolean audioSession;
+    private final AnnouncementQueue pending = new AnnouncementQueue(12, 60_000);
+    private final Runnable speechTimeout=this::stopSpeech;
     private final Runnable watchRoute=new Runnable() {
         @Override public void run() {
             if(activeSpeech==null) return;
@@ -68,6 +72,7 @@ public final class Reader extends NotificationListenerService {
         super.onCreate();
         alive = true;
         audio = getSystemService(AudioManager.class);
+        announcementAudio=new AnnouncementAudio(audio,MEDIA,main);
         power = getSystemService(PowerManager.class);
         prefs = getSharedPreferences("prefs",0);
         prefs.registerOnSharedPreferenceChangeListener(settingsChanged);
@@ -81,10 +86,16 @@ public final class Reader extends NotificationListenerService {
             initialized = true;
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { main.post(() -> { if(id.equals(activeSpeech)) stopIfUnsafe(); }); }
-                @Override public void onDone(String id) { end(id); }
-                @Override public void onError(String id) { end(id); }
-                @Override public void onStop(String id,boolean interrupted) { end(id); }
-                private void end(String id) { main.post(() -> { if(id.equals(activeSpeech)) clearSpeech(); }); }
+                @Override public void onDone(String id) {
+                    main.post(() -> {
+                        if (!id.equals(activeSpeech)) return;
+                        resetUtterance();
+                        playNext();
+                    });
+                }
+                @Override public void onError(String id) { abort(id); }
+                @Override public void onStop(String id,boolean interrupted) { abort(id); }
+                private void abort(String id) { main.post(() -> { if(id.equals(activeSpeech)) stopSpeech(); }); }
             });
             configureVoice();
         }));
@@ -122,8 +133,18 @@ public final class Reader extends NotificationListenerService {
             return Rules.announcementAllowed(screenOffOnly, power.isInteractive(), Rules.outputAllowed(mode, phone, matched, prefs.getBoolean("speakerConsent", false)));
         } catch (RuntimeException ignored) { return false; }
     }
-    private void clearSpeech() { activeSpeech=null; main.removeCallbacks(watchRoute); }
-    private void stopSpeech() { clearSpeech(); if(tts!=null) tts.stop(); }
+    private void resetUtterance() {
+        activeSpeech=null;
+        main.removeCallbacks(watchRoute);
+        main.removeCallbacks(speechTimeout);
+    }
+    private void stopSpeech() {
+        pending.clear();
+        audioSession=false;
+        resetUtterance();
+        if(tts!=null) tts.stop();
+        if(announcementAudio!=null) announcementAudio.release();
+    }
     private void stopIfUnsafe() { if (activeSpeech!=null && !allowed()) stopSpeech(); }
     private boolean sourceEnabled(String pkg) {
         return Rules.sourceEnabled(pkg,prefs.getBoolean("whatsAppEnabled",true),prefs.getBoolean("businessEnabled",true));
@@ -169,6 +190,7 @@ public final class Reader extends NotificationListenerService {
         android.util.Log.i("PingVox", "Event: voiceReady=" + ready + " screenOn=" + power.isInteractive() + " routeAllowed=" + routeAllowed + " call=" + call);
         if (!ready || !routeAllowed || now - sbn.getPostTime() > 15000) return;
         String spoken;
+        String chat=null;
         String marker = sbn.getKey();
         try {
             if (call) {
@@ -182,7 +204,8 @@ public final class Reader extends NotificationListenerService {
                 String groupTemplate=groupChat ? prefs.getString(Rules.groupTemplateKey(business),"") : "";
                 if(groupChat && groupTemplate.isBlank()) groupTemplate=Rules.defaultTemplate(prefs.getString("voiceLanguage","en"),1);
                 String exclusions = prefs.getString("excludedChats", "");
-                if (Rules.excluded(exclusions, group, title, Rules.chatName(group,title))) return;
+                chat=Rules.chatName(group,title);
+                if (Rules.excluded(exclusions, chat)) return;
                 android.os.Parcelable[] raw = x.getParcelableArray(Notification.EXTRA_MESSAGES);
                 List<Notification.MessagingStyle.Message> messages = raw == null ? Collections.emptyList()
                     : Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
@@ -205,13 +228,32 @@ public final class Reader extends NotificationListenerService {
         // Messaging apps can repost the same message as a notification is updated.
         Long previous = seen.get(marker);
         if (previous != null && now - previous < (call ? 30000 : 120000)) return;
+        if(!pending.offer(spoken,chat,android.os.SystemClock.elapsedRealtime())) return;
         seen.put(marker,now);
         while (seen.size() > 96) seen.remove(seen.keySet().iterator().next());
-        clearSpeech();
+        if(activeSpeech==null) playNext();
+    }
+    private void playNext() {
+        if(!alive || !ready || !allowed()) { stopSpeech(); return; }
+        AnnouncementQueue.Entry entry;
+        do {
+            entry=pending.poll(android.os.SystemClock.elapsedRealtime());
+        } while(entry!=null && Rules.excluded(prefs.getString("excludedChats",""),entry.chat));
+        if(entry==null) { stopSpeech(); return; }
         activeSpeech=UUID.randomUUID().toString();
-        if (tts.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,activeSpeech)==TextToSpeech.SUCCESS)
-            main.post(watchRoute);
-        else stopSpeech();
+        if(!audioSession) {
+            audioSession=true;
+            announcementAudio.begin(prefs.getString(Rules.MUSIC_POLICY,"unchanged"),this::stopSpeech);
+        }
+        if (!allowed()) { stopSpeech(); return; }
+        try {
+            if (tts.speak(entry.speech,TextToSpeech.QUEUE_ADD,null,activeSpeech)==TextToSpeech.SUCCESS) {
+                main.post(watchRoute);
+                main.postDelayed(speechTimeout,90_000);
+            } else stopSpeech();
+        } catch (RuntimeException ignored) {
+            stopSpeech();
+        }
     }
     private static String str(CharSequence text) { return text == null ? null : text.toString(); }
 }

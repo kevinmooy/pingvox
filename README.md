@@ -2,7 +2,7 @@
 
 Hear WhatsApp notifications through your earbuds without taking your phone out. PingVox runs on Android 13+, works with WhatsApp and WhatsApp Business, and can announce supported incoming-call notifications.
 
-[Download the latest APK](https://github.com/kevinmooy/pingvox/releases/latest) · [Website and voice demo](https://pingvox.kmooy.com/) · [Changelog](CHANGELOG.md)
+[Download the latest APK](https://github.com/kevinmooy/pingvox/releases/latest) · [Website, screenshots, and FAQ](https://pingvox.kmooy.com/) · [Changelog](CHANGELOG.md)
 
 ## Why the screen-off default?
 
@@ -10,7 +10,7 @@ If your phone is already in your hand, you can read the notification yourself. P
 
 ## Screenshots
 
-PingVox 0.0.6 on MuMuPlayer (Android 15).
+Captured on an Infinix Note 30 running Android 14, using the current development build. The status bar is cropped and the selected audio device name is masked.
 
 | Device | Voice | Chats | Dark mode |
 | :---: | :---: | :---: | :---: |
@@ -20,8 +20,7 @@ PingVox 0.0.6 on MuMuPlayer (Android 15).
 
 | Device | Android | Verified |
 | --- | --- | --- |
-| MuMuPlayer | Android 15 (API 35) | Signed Gradle APK install and UI checks for Compose screens. |
-| Infinix Note 30 (X6833B) | Android 14 | An early Sapa TWS build installed and launched. The current PingVox build and Bluetooth playback have not been verified on this phone. |
+| Infinix Note 30 (X6833B) | Android 14 (API 34) | Signed Gradle build 0.0.6 installed over the existing app without uninstalling. App launch verified. User confirmed chat filtering, screen-off-only playback on selected TWS, and music ducking. Speech stopped when TWS disconnected mid-announcement. |
 
 ## Get started
 
@@ -32,11 +31,13 @@ PingVox 0.0.6 on MuMuPlayer (Android 15).
 
 Open **Update** beside **About** to read release notes. Starting with v0.0.6, newer APKs can be downloaded in the app; Android may ask for permission or confirmation to install them.
 
+In **Settings → Music during announcements**, you can leave music unchanged or ask Android to duck or pause it temporarily. PingVox does not change the shared media volume. Ducking and pausing depend on Android audio focus and the player; exact percentages are not available.
+
 ## Limitations and privacy
 
 - Only previews included in Android notifications can be read. Incoming-call support depends on what the app or Android dialer reports.
 - The picker lists chat names previously seen in eligible notifications, not the full WhatsApp roster. Clearing detected names keeps existing exclusions.
-- PingVox needs an installed offline voice and does not translate messages. Physical TWS disconnect behavior and end-to-end self-update are not yet verified. See [Testing](docs/TESTING.md).
+- PingVox needs an installed offline voice and does not translate messages. The TWS disconnect result applies to the tested handset and earbuds. End-to-end self-update is not yet verified. See [Testing](docs/TESTING.md).
 - Message bodies are not stored or uploaded. Detected chat names and exclusions stay on the device. Internet access is for checking and downloading GitHub updates. The sample contact picker does not require full contact access.
 
 Developed by [Kevin Moy](https://github.com/kevinmooy). Not affiliated with WhatsApp or Meta.

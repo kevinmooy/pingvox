@@ -12,6 +12,12 @@ final class InterfaceText {
     }
     static String label(String lang,String id) {
         switch(id) {
+            case "Musik saat pengumuman": return text(lang,id,"Music during announcements","Muzik semasa pengumuman","播报期间的音乐");
+            case "Volume media": return text(lang,id,"Media volume","Kelantangan media","媒体音量");
+            case "Biarkan": return text(lang,id,"Leave unchanged","Jangan ubah","保持不变");
+            case "Redupkan musik": return text(lang,id,"Duck music","Perlahankan muzik","降低音乐音量");
+            case "Jeda musik": return text(lang,id,"Pause music","Jeda muzik","暂停音乐");
+            case "Redup atau jeda bergantung pada pemutar. Volume media tetap.": return text(lang,id,"Ducking and pausing depend on the player. Media volume stays unchanged.","Perlahan dan jeda bergantung pada pemain. Kelantangan media tidak berubah.","降低音量或暂停取决于播放器。媒体音量设置不变。");
             case "Ketuk token untuk menyisipkan teks. Kosongkan kolom untuk memakai kalimat bawaan.": return text(lang,id,"Tap a token to insert it. Clear a field to restore its default.","Ketik token untuk menyisipkannya. Kosongkan medan untuk memulihkan lalai.","点按占位符即可插入。清空字段可恢复默认内容。");
             case "Template maksimal 240 karakter.": return text(lang,id,"Templates can contain up to 240 characters.","Templat boleh mengandungi sehingga 240 aksara.","模板最多可包含 240 个字符。");
             case "Bacakan notifikasi": return text(lang,id,"Announce notifications","Baca pemberitahuan","播报通知");

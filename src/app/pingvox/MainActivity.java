@@ -90,6 +90,13 @@ public final class MainActivity extends Activity {
     private static final int CONTACT = 10;
     @Override public void onCreate(Bundle state) {
         prefs = getSharedPreferences("prefs",0);
+        SharedPreferences.Editor cleanChats=prefs.edit();
+        for(String key:new String[]{"recentChats","excludedChats"}) {
+            String old=prefs.getString(key,"");
+            String normalized=Rules.normalizedChats(old);
+            if(!normalized.equals(old)) cleanChats.putString(key,normalized);
+        }
+        cleanChats.apply();
         darkMode=UiTheme.dark(prefs.getString("appearance","light"));
         theme=darkMode ? UiTheme.DARK : UiTheme.LIGHT;
         setTheme(getResources().getIdentifier(darkMode ? "PingVoxDark" : "PingVoxLight","style",getPackageName()));
@@ -319,7 +326,10 @@ public final class MainActivity extends Activity {
             .setNegativeButton("GitHub",(d,w)->openProfile("https://github.com/kevinmooy"))
             .setPositiveButton(t("Tutup"),null).show();
     }
+    private boolean useComposePreview() { return "app.pingvox.compose".equals(getPackageName()); }
+
     private boolean mountComposeSettings(LinearLayout section) {
+        if (!useComposePreview()) return false;
         // The legacy signed build does not package the optional Gradle-only UI.
         try {
             Class.forName("app.pingvox.ComposeSettings")
@@ -350,6 +360,9 @@ public final class MainActivity extends Activity {
             prefs.edit().putString("appearance",checked ? "dark" : "light").apply();
             recreate();
         });
+        LinearLayout media=card(section,"Musik saat pengumuman");
+        setting(media,"Volume media",musicPolicyLabel(),WAVE,this::chooseMusicPolicy);
+        label(media,"Redup atau jeda bergantung pada pemutar. Volume media tetap.",14);
         LinearLayout speech=card(section,"Pembacaan otomatis");
         CheckBox screenOff=new CheckBox(this);
         screenOff.setText(t("Bacakan hanya saat layar mati"));
@@ -366,7 +379,23 @@ public final class MainActivity extends Activity {
         });
         label(speech,"Jika tidak dicentang, notifikasi juga bisa dibacakan saat layar menyala. Output audio harus tetap sesuai pilihanmu.",14);
     }
+    private static final String[] MUSIC_OPTIONS={"Biarkan", "Redupkan musik", "Jeda musik"};
+    private static final String[] MUSIC_VALUES={"unchanged", "duck", "pause"};
+    private int musicPolicyIndex() {
+        return Math.max(0,Arrays.asList(MUSIC_VALUES).indexOf(Rules.musicMode(prefs.getString(Rules.MUSIC_POLICY,"unchanged"))));
+    }
+    private String musicPolicyLabel() { return t(MUSIC_OPTIONS[musicPolicyIndex()]); }
+    private void chooseMusicPolicy() {
+        String[] labels=Arrays.stream(MUSIC_OPTIONS).map(this::t).toArray(String[]::new);
+        new AlertDialog.Builder(this).setTitle(t("Musik saat pengumuman"))
+            .setSingleChoiceItems(labels,musicPolicyIndex(),(dialog,index)->{
+                dialog.dismiss();
+                prefs.edit().putString(Rules.MUSIC_POLICY,MUSIC_VALUES[index]).apply();
+                recreate();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
     private boolean mountComposeDevice(LinearLayout section) {
+        if (!useComposePreview()) return false;
         return PanelBridge.mount("ComposeDevice", new Class<?>[]{Activity.class, LinearLayout.class,
             UiTheme.class, boolean.class, java.util.function.Consumer.class, Runnable.class,
             Runnable.class, Runnable.class, Runnable.class}, this, section, theme, darkMode,
@@ -407,6 +436,7 @@ public final class MainActivity extends Activity {
     }
     private void openNotificationSettings() { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
     private boolean mountComposeVoice(LinearLayout section) {
+        if (!useComposePreview()) return false;
         PanelBridge.VoiceDraft draft=new PanelBridge.VoiceDraft() {
             public String text(int source,int kind) { return voiceDraft[source][kind]; }
             public void setText(int source,int kind,String value) { voiceDraft[source][kind]=value; }
@@ -515,6 +545,7 @@ public final class MainActivity extends Activity {
         }
     }
     private boolean mountComposeChats(LinearLayout section) {
+        if (!useComposePreview()) return false;
         try {
             Class.forName("app.pingvox.ComposeChats")
                 .getMethod("mount", Activity.class, LinearLayout.class, UiTheme.class,
@@ -635,6 +666,7 @@ public final class MainActivity extends Activity {
         openStudioDialog(dialog);
     }
     private boolean mountComposeStudio(Dialog dialog,Bundle state) {
+        if (!useComposePreview()) return false;
         Bundle snapshot=new Bundle();
         if(state!=null) snapshot.putAll(state.getBundle("composeStudio") != null ? state.getBundle("composeStudio") : state);
         PanelBridge.Studio bridge=new PanelBridge.Studio() {
@@ -748,12 +780,10 @@ public final class MainActivity extends Activity {
         if(title!=null) label(c,title,21); return c;
     }
     private void chooseChats() {
-        String exclusions=prefs.getString("excludedChats","");
-        java.util.LinkedHashSet<String> choices = new java.util.LinkedHashSet<>();
-        for (String saved : new String[]{prefs.getString("recentChats",""),exclusions})
-            for (String name : saved.split("\\R")) if (!name.isBlank() && !Rules.excluded(String.join("\n",choices),name)) choices.add(name.trim());
+        String exclusions=Rules.normalizedChats(prefs.getString("excludedChats",""));
+        String choices=Rules.normalizedChats(prefs.getString("recentChats","")+"\n"+exclusions);
         if (choices.isEmpty()) { toast("Belum ada chat. Tunggu notifikasi WhatsApp masuk."); return; }
-        String[] names = choices.toArray(new String[0]);
+        String[] names = choices.split("\n");
         java.util.Arrays.sort(names,String.CASE_INSENSITIVE_ORDER);
         boolean[] selected = new boolean[names.length];
         for (int i=0;i<names.length;i++) selected[i] = Rules.excluded(exclusions,names[i]);

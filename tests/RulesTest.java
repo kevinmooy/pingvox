@@ -66,6 +66,33 @@ public class RulesTest {
         eq("Andi: Hello", Rules.insertTemplateToken(": Hello",0,0,"{name}").replace("{name}","Andi"));
         eq("Hi {message}!", Rules.insertTemplateToken("Hi old!",3,6,"{message}"));
         eq("Hi {name}", Rules.insertTemplateToken("Hi ",-1,-1,"{name}"));
-        System.out.println("64 checks passed");
+        eq("Ternak Lele", Rules.chatName(null,"Ternak Lele 8 messages"));
+        eq("Ternak Lele", Rules.chatName(null,"Ternak Lele (9 pesan)"));
+        eq("Club 9", Rules.chatName(null,"Club 9"));
+        eq("Club 8", Rules.chatName("Club 8","Other"));
+        eq("Ternak Lele\nOther", Rules.normalizedChats("Ternak Lele 8 messages\nternak lele 9 messages\nOther"));
+        eq(true, Rules.excluded("Ternak Lele","Ternak Lele 9 messages"));
+        eq("duck", Rules.musicMode("50"));
+        eq("duck", Rules.musicMode("80"));
+        eq("duck", Rules.musicMode("duck"));
+        eq("pause", Rules.musicMode("pause"));
+        eq("unchanged", Rules.musicMode("missing"));
+        eq("Ternak Lele\nRani", Rules.normalizedChats("Ternak Lele · 8 messages\nternak lele: 9 messages\nRani\nRani • 2 new messages"));
+        eq("Ternak Lele", Rules.chatName("Ternak Lele (9 messages)","Rani"));
+        eq("Ternak Lele", Rules.chatName("Ternak Lele", "Rani: Hello"));
+        eq("Rani", Rules.chatName(null,"Rani 2 pesan"));
+        eq(false, Rules.excluded("Rani",Rules.chatName("Ternak Lele","Rani")));
+        AnnouncementQueue queue = new AnnouncementQueue(2, 100);
+        eq(true, queue.offer("first", "Group", 10));
+        eq(true, queue.offer("second", "Group", 11));
+        eq(false, queue.offer("overflow", "Group", 12));
+        eq("first", queue.poll(12).speech);
+        eq("second", queue.poll(13).speech);
+        queue.offer("expired", "Group", 15);
+        eq(null, queue.poll(116));
+        queue.offer("discarded", "Group", 120);
+        queue.clear();
+        eq(null, queue.poll(120));
+        System.out.println("87 checks passed");
     }
 }

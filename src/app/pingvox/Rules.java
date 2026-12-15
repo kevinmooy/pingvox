@@ -84,9 +84,33 @@ final class Rules {
         }
         return tokens.appendTail(result).toString().trim();
     }
+    static final String MUSIC_POLICY = "musicDuringAnnouncement";
+    static String musicMode(String policy) {
+        if ("pause".equals(policy)) return "pause";
+        if ("duck".equals(policy) || "50".equals(policy) || "80".equals(policy)) return "duck";
+        return "unchanged";
+    }
+    // Android's ICU regex does not support the JVM's inline Unicode-class flag (?U).
+    private static final java.util.regex.Pattern MESSAGE_COUNT = java.util.regex.Pattern.compile(
+        "(?i)(?:\\s*[:·•–—,]\\s*|\\s+|(?=\\(|\\[))" +
+        "(?:\\(|\\[)?[0-9]+\\s*(?:new\\s+)?(?:messages?|pesan(?:\\s+baru)?|mesej(?:\\s+baharu)?|条(?:新)?消息)" +
+        "(?:\\)|\\])?$");
+
+    private static String chatTitle(String title) {
+        String name=clean(title,240).replaceAll("[\\s\\p{Z}]+"," ").trim();
+        return MESSAGE_COUNT.matcher(name).replaceFirst("").stripTrailing();
+    }
+    static String normalizedChats(String list) {
+        java.util.Map<String,String> names=new java.util.LinkedHashMap<>();
+        if(list!=null) for(String item:list.split("\\R")) {
+            String name=chatTitle(item);
+            if(!name.isBlank()) names.putIfAbsent(name.toLowerCase(java.util.Locale.ROOT),name);
+        }
+        return String.join("\n",names.values());
+    }
     static String chatName(String conversation, String title) {
-        String name = clean(conversation, 240);
-        if (name.isEmpty()) name = clean(title, 240);
+        String name = chatTitle(conversation);
+        if (name.isEmpty()) name = chatTitle(title);
         return name.isEmpty() ? null : name;
     }
     static String toggleChat(String list, String name, boolean include) {
@@ -98,9 +122,9 @@ final class Rules {
     static boolean excluded(String list, String... candidates) {
         if (list == null || list.trim().isEmpty()) return false;
         for (String entry : list.split("\\R")) {
-            String target = entry.trim();
+            String target = chatTitle(entry);
             if (target.isEmpty()) continue;
-            for (String name : candidates) if (name != null && target.equalsIgnoreCase(name.trim())) return true;
+            for (String name : candidates) if (name != null && target.equalsIgnoreCase(chatTitle(name))) return true;
         }
         return false;
     }
