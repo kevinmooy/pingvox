@@ -14,7 +14,7 @@ Captured on an Infinix Note 30 running Android 14, using the current development
 
 | Device | Voice | Chats | Dark mode |
 | :---: | :---: | :---: | :---: |
-| ![Device tab](docs/screenshots/device.png) | ![Voice tab](docs/screenshots/voice.png) | ![Chats tab](docs/screenshots/chats.png) | ![Settings in dark mode](docs/screenshots/dark-mode.png) |
+| ![Device tab](site/assets/screenshots/device.png) | ![Voice tab](site/assets/screenshots/voice.png) | ![Chats tab](site/assets/screenshots/chats.png) | ![Settings in dark mode](site/assets/screenshots/dark-mode.png) |
 
 ## Tested on
 
